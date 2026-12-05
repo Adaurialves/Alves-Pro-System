@@ -3975,95 +3975,141 @@ alert("Erro: " + e.message);
 }
 }
 function desenharMapasVisuais() {
-const c = document.getElementById('container_mapas_visuais');
-c.innerHTML = '';
-if (gruposChapasCalculadas.length === 0) return;
-c.innerHTML = `<div style="margin-bottom:10px;font-size:11px;color:#aaa"><i class="fas fa-info-circle"></i> Tracejado = Fita Interna<br><i class="fas fa-search-plus"></i> Clique no mapa para ampliar</div>`;
-gruposChapasCalculadas.forEach((g, iG) => {
-let dM = document.createElement('div');
-dM.innerHTML = `<h3 style="color:var(--cyan)">${esc(g.titulo)}</h3>`;
-c.appendChild(dM);
-const s = 800 / g.chapa_comp;
-const cW = g.chapa_comp * s;
-const cH = g.chapa_larg * s;
-g.sheets.forEach((sh, iC) => {
-let dW = document.createElement('div');
-dW.innerHTML = `<h5>Chapa ${iC + 1}</h5>`;
-let cv = document.createElement('canvas');
-cv.width = cW;
-cv.height = cH;
-cv.id = `canvas_g${iG}_s${iC}`;
-cv.style.cursor = "pointer";
-cv.style.width = "100%";
-cv.style.maxWidth = "100%";
-cv.style.borderRadius = "8px";
-cv.onclick = () => {
-document.getElementById('imgMapaFullscreen').src = cv.toDataURL();
-document.getElementById('modalMapaFullscreen').style.display = 'flex';
-};
-dW.appendChild(cv);
-c.appendChild(dW);
-let ctx = cv.getContext('2d');
-ctx.fillStyle = '#fff';
-ctx.fillRect(0, 0, cW, cH);
-ctx.strokeStyle = '#000';
-ctx.lineWidth = 2;
-ctx.strokeRect(0, 0, cW, cH);
-sh.placed.forEach(p => {
-let cx = p.x * s;
-let cy = p.y * s;
-let cw = p.w * s;
-let ch = p.h * s;
-ctx.strokeStyle = '#000';
-ctx.lineWidth = 1;
-ctx.strokeRect(cx, cy, cw, ch);
-if (p.fitaEdges) {
-ctx.lineWidth = 2;
-ctx.setLineDash([4, 4]);
-let o = 20 * s;
-let tE = p.rot ? p.fitaEdges.l1 : p.fitaEdges.c1;
-let bE = p.rot ? p.fitaEdges.l2 : p.fitaEdges.c2;
-let lE = p.rot ? p.fitaEdges.c2 : p.fitaEdges.l1;
-let rE = p.rot ? p.fitaEdges.c1 : p.fitaEdges.l2;
-ctx.beginPath();
-if (tE) { ctx.moveTo(cx, cy + o); ctx.lineTo(cx + cw, cy + o); }
-if (bE) { ctx.moveTo(cx, cy + ch - o); ctx.lineTo(cx + cw, cy + ch - o); }
-if (lE) { ctx.moveTo(cx + o, cy); ctx.lineTo(cx + o, cy + ch); }
-if (rE) { ctx.moveTo(cx + cw - o, cy); ctx.lineTo(cx + cw - o, cy + ch); }
-ctx.stroke();
-ctx.setLineDash([]);
-}
-ctx.fillStyle = '#000';
-if (cw > 20 && ch > 20) {
-ctx.font = '11px Arial';
-ctx.textAlign = 'left';
-ctx.textBaseline = 'top';
-ctx.fillText(p.idx_ref, cx + 4, cy + 4);
-}
-if (cw > 40 && ch > 40 && p.desc) {
-ctx.font = 'bold 12px Arial';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-let dTxt = String(p.desc || '').replace('[3D] ', '');
-if (ctx.measureText(dTxt).width > cw - 4) dTxt = dTxt.substring(0, Math.floor(cw / 8)) + '..';
-ctx.fillText(dTxt, cx + cw / 2, cy + ch / 2);
-}
-if (cw > 40 && ch > 30) {
-ctx.font = '11px Arial';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'bottom';
-ctx.fillText(p.origW, cx + cw / 2, cy + ch - 4);
-ctx.save();
-ctx.translate(cx + 12, cy + ch / 2);
-ctx.rotate(-Math.PI / 2);
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-ctx.fillText(p.origH, 0, 0);
-ctx.restore();
-}
-});
-});
-});
+  const c = document.getElementById('container_mapas_visuais');
+  c.innerHTML = '';
+  if (gruposChapasCalculadas.length === 0) return;
+  c.innerHTML = `<div style="margin-bottom:10px;font-size:11px;color:#aaa"><i class="fas fa-info-circle"></i> Tracejado = Fita Interna • O número no canto da peça corresponde à lista<br><i class="fas fa-search-plus"></i> Toque no mapa para ampliar</div>`;
+
+  gruposChapasCalculadas.forEach((g, iG) => {
+    // ---- Lista de peças do grupo ----
+    const pecasGrupo = pecasCorte
+      .map((p, i) => ({ p, n: i + 1 }))
+      .filter(x => (x.p.material || 'Padrão') === g.nomeMat && (x.p.espessura || '15mm') === g.espessuraMat);
+
+    const linhas = pecasGrupo.map(({ p, n }) => `
+      <tr>
+        <td style="padding:5px;border-bottom:1px solid #333;color:var(--gold);font-weight:bold;text-align:center">${n}</td>
+        <td style="padding:5px;border-bottom:1px solid #333">${esc(p.desc)}</td>
+        <td style="padding:5px;border-bottom:1px solid #333;text-align:center">${p.qtd}</td>
+        <td style="padding:5px;border-bottom:1px solid #333;text-align:center;white-space:nowrap">${p.comp}x${p.larg}</td>
+        <td style="padding:5px;border-bottom:1px solid #333;text-align:center">${esc(p.fitaResumo || '-')}</td>
+      </tr>`).join('');
+
+    const dM = document.createElement('div');
+    dM.innerHTML = `
+      <h3 style="color:var(--cyan);margin-bottom:6px">${esc(g.titulo)} <small style="color:#aaa;font-size:12px">(${g.sheets.length} chapa${g.sheets.length > 1 ? 's' : ''})</small></h3>
+      <div style="overflow-x:auto;margin-bottom:12px;border:1px solid #333;border-radius:8px">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;color:#ddd">
+          <thead><tr style="background:rgba(255,255,255,.06);color:var(--gold);font-size:10px;text-transform:uppercase">
+            <th style="padding:6px">#</th><th style="padding:6px;text-align:left">Peça</th><th style="padding:6px">Qtd</th><th style="padding:6px">C x L (mm)</th><th style="padding:6px">Fita</th>
+          </tr></thead>
+          <tbody>${linhas}</tbody>
+        </table>
+      </div>`;
+    c.appendChild(dM);
+
+    // ---- Mapas (reduzidos) ----
+    const s = 800 / g.chapa_comp;
+    const cW = g.chapa_comp * s;
+    const cH = g.chapa_larg * s;
+
+    g.sheets.forEach((sh, iC) => {
+      // legenda da chapa
+      const cont = {};
+      let areaUsada = 0;
+      sh.placed.forEach(p => {
+        cont[p.idx_ref] = cont[p.idx_ref] || { n: 0, desc: p.desc, w: p.origW, h: p.origH };
+        cont[p.idx_ref].n++;
+        areaUsada += p.w * p.h;
+      });
+      const aprov = Math.round((areaUsada / (g.chapa_comp * g.chapa_larg)) * 100);
+      const legenda = Object.keys(cont).sort((a, b) => a - b).map(k =>
+        `<div style="font-size:11px;padding:3px 0;border-bottom:1px dashed #333;color:#ddd"><b style="color:var(--gold)">${k}</b> • ${cont[k].n}x ${esc(cont[k].desc)} <span style="color:#888">(${cont[k].w}x${cont[k].h})</span></div>`
+      ).join('');
+
+      const dW = document.createElement('div');
+      dW.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:18px;background:rgba(255,255,255,.02);padding:10px;border-radius:10px;border:1px solid #333';
+      dW.innerHTML = `
+        <div style="flex:1 1 280px;max-width:460px;min-width:0">
+          <h5 style="margin:0 0 6px 0;color:#fff">Chapa ${iC + 1}</h5>
+          <div id="wrap_canvas_g${iG}_s${iC}"></div>
+        </div>
+        <div style="flex:1 1 180px;min-width:160px">
+          <div style="font-size:11px;color:var(--green);font-weight:bold;margin-bottom:6px">Aproveitamento: ${aprov}%</div>
+          ${legenda}
+        </div>`;
+      c.appendChild(dW);
+
+      const cv = document.createElement('canvas');
+      cv.width = cW;
+      cv.height = cH;
+      cv.id = `canvas_g${iG}_s${iC}`;
+      cv.style.cssText = 'cursor:pointer;width:100%;max-width:100%;border-radius:8px;display:block';
+      cv.onclick = () => {
+        document.getElementById('imgMapaFullscreen').src = cv.toDataURL();
+        document.getElementById('modalMapaFullscreen').style.display = 'flex';
+      };
+      document.getElementById(`wrap_canvas_g${iG}_s${iC}`).appendChild(cv);
+
+      let ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, cW, cH);
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, cW, cH);
+
+      sh.placed.forEach(p => {
+        let cx = p.x * s, cy = p.y * s, cw = p.w * s, ch = p.h * s;
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx, cy, cw, ch);
+        if (p.fitaEdges) {
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          let o = 20 * s;
+          let tE = p.rot ? p.fitaEdges.l1 : p.fitaEdges.c1;
+          let bE = p.rot ? p.fitaEdges.l2 : p.fitaEdges.c2;
+          let lE = p.rot ? p.fitaEdges.c2 : p.fitaEdges.l1;
+          let rE = p.rot ? p.fitaEdges.c1 : p.fitaEdges.l2;
+          ctx.beginPath();
+          if (tE) { ctx.moveTo(cx, cy + o); ctx.lineTo(cx + cw, cy + o); }
+          if (bE) { ctx.moveTo(cx, cy + ch - o); ctx.lineTo(cx + cw, cy + ch - o); }
+          if (lE) { ctx.moveTo(cx + o, cy); ctx.lineTo(cx + o, cy + ch); }
+          if (rE) { ctx.moveTo(cx + cw - o, cy); ctx.lineTo(cx + cw - o, cy + ch); }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.fillStyle = '#000';
+        if (cw > 20 && ch > 20) {
+          ctx.font = 'bold 14px Arial';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(p.idx_ref, cx + 4, cy + 4);
+        }
+        if (cw > 40 && ch > 40 && p.desc) {
+          ctx.font = 'bold 12px Arial';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          let dTxt = String(p.desc || '').replace('[3D] ', '');
+          if (ctx.measureText(dTxt).width > cw - 4) dTxt = dTxt.substring(0, Math.floor(cw / 8)) + '..';
+          ctx.fillText(dTxt, cx + cw / 2, cy + ch / 2);
+        }
+        if (cw > 40 && ch > 30) {
+          ctx.font = '11px Arial';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(p.origW, cx + cw / 2, cy + ch - 4);
+          ctx.save();
+          ctx.translate(cx + 12, cy + ch / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.origH, 0, 0);
+          ctx.restore();
+        }
+      });
+    });
+  });
 }
 function imprimirEtiquetasCorte() {
 if (pecasCorte.length === 0) return showToast("Lista vazia!", "error");
