@@ -3651,7 +3651,7 @@ planoAtualId = null;
 planoAtualNome = "";
 idxPecaEditando = null;
 pecasCorte = [];
-gruposChapasCalculadas = [];
+gruposChapasCalculadas = [];marcasCorte = {};
 document.getElementById('corte_cliente_nome').value = "";
 document.getElementById('container_mapas_visuais').innerHTML = "";
 document.getElementById('resultado_chapas').innerText = "-";
@@ -3764,7 +3764,7 @@ let p = {
 id: planoAtualId || generateID(),
 nome: n, cliente: cL, data: hojeLocal(),
 serra: document.getElementById('corte_serra').value,
-pecas: JSON.parse(JSON.stringify(pecasCorte)),
+pecas: JSON.parse(JSON.stringify(pecasCorte)),marcas: Object.assign({}, marcasCorte),
 rotacao: document.getElementById('corte_rotacao').checked
 };
 garantirArraysDB();
@@ -3807,7 +3807,7 @@ document.getElementById('corte_espessura').value = pecasCorte[0].espessura;
 document.getElementById('corte_chapa_comp').value = pecasCorte[0].chapa_comp || 2750;
 document.getElementById('corte_chapa_larg').value = pecasCorte[0].chapa_larg || 1850;
 }
-gruposChapasCalculadas = [];
+gruposChapasCalculadas = [];marcasCorte = Object.assign({}, p.marcas || {});
 renderizarPecasCorte();
 document.getElementById('container_mapas_visuais').innerHTML = '';
 fecharModais();
