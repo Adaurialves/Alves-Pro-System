@@ -4061,21 +4061,47 @@ function limparMarcasChapa(iG, iC) {
   salvarMarcasCorte();
 }
 
+function toggleProximaPeca(iG, iC, ksStr) {
+  const ks = ksStr.split(',').map(Number);
+  const pend = ks.filter(k => !marcasCorte[iG + '_' + iC + '_' + k]);
+  if (pend.length) toggleMarcaPeca(iG, iC, pend[0]);
+  else toggleMarcaPeca(iG, iC, ks[ks.length - 1]);
+}
+
 function renderListaChapa(iG, iC) {
   const sh = gruposChapasCalculadas[iG].sheets[iC];
   const el = document.getElementById(`lista_g${iG}_s${iC}`);
   if (!el) return;
+
+  // agrupa as unidades iguais (mesma peça) numa linha só
+  const grupos = [];
+  const mapa = {};
+  sh.placed.forEach((p, k) => {
+    if (mapa[p.idx_ref] === undefined) {
+      mapa[p.idx_ref] = grupos.length;
+      grupos.push({ p, ks: [] });
+    }
+    grupos[mapa[p.idx_ref]].ks.push(k);
+  });
+
   let feitas = 0;
-  const linhas = sh.placed.map((p, k) => {
-    const on = !!marcasCorte[iG + '_' + iC + '_' + k];
-    if (on) feitas++;
-    return `<div onclick="toggleMarcaPeca(${iG},${iC},${k})" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed #333;cursor:pointer;${on ? 'opacity:.5;' : ''}">
-      <div class="todo-circle ${on ? 'done' : ''}" style="width:24px;height:24px;margin:0">${on ? '<i class="fas fa-check"></i>' : ''}</div>
-      <b style="color:var(--gold);min-width:22px">${p.idx_ref}</b>
-      <span style="flex:1;font-size:13px;color:#ddd;${on ? 'text-decoration:line-through;' : ''}">${esc(p.desc)}</span>
-      <span style="font-size:11px;color:#888;white-space:nowrap">${p.origW}x${p.origH}</span>
+  const linhas = grupos.map(gr => {
+    const q = gr.ks.length;
+    const marc = gr.ks.filter(k => marcasCorte[iG + '_' + iC + '_' + k]).length;
+    feitas += marc;
+    const pronto = marc === q;
+    const bolas = gr.ks.map(k => {
+      const on = !!marcasCorte[iG + '_' + iC + '_' + k];
+      return `<div class="todo-circle ${on ? 'done' : ''}" style="width:24px;height:24px;margin:0 4px 0 0" onclick="event.stopPropagation();toggleMarcaPeca(${iG},${iC},${k})">${on ? '<i class="fas fa-check"></i>' : ''}</div>`;
+    }).join('');
+    return `<div onclick="toggleProximaPeca(${iG},${iC},'${gr.ks.join(',')}')" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed #333;cursor:pointer;${pronto ? 'opacity:.5;' : ''}">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;min-width:34px">${bolas}</div>
+      <b style="color:var(--gold);min-width:30px;font-size:15px">${q}x</b>
+      <span style="flex:1;font-size:13px;color:#ddd;${pronto ? 'text-decoration:line-through;' : ''}">${esc(gr.p.desc)}</span>
+      <span style="font-size:11px;color:#888;white-space:nowrap">${gr.p.origW}x${gr.p.origH}</span>
     </div>`;
   }).join('');
+
   el.innerHTML = `<div style="font-size:11px;font-weight:bold;margin:8px 0 4px;color:${feitas === sh.placed.length ? 'var(--green)' : 'var(--orange)'}"><i class="fas fa-check-double"></i> Cortadas: ${feitas}/${sh.placed.length}</div>${linhas}`;
 }
 
