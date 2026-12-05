@@ -3642,7 +3642,7 @@ p.fitaResumo = p.fitaResumo || '-';
 p.material = p.material || 'Padrão';
 p.espessura = p.espessura || '15mm';
 p.cor_fita = p.cor_fita || '';
-p.qtd = parseInt(p.qtd) || 1;
+p.qtd = parseInt(p.qtd) || 1;p.cortadas = Math.max(0, Math.min(parseInt(p.cortadas) || 0, p.qtd));
 return p;
 }
 function novoPlanoCorte() {
@@ -3682,6 +3682,9 @@ espessura: g('corte_espessura').value || '15mm',
 chapa_comp: parseFloat(g('corte_chapa_comp').value) || 2750,
 chapa_larg: parseFloat(g('corte_chapa_larg').value) || 1850
 });
+if (idxPecaEditando !== null && pecasCorte[idxPecaEditando]) {
+  peca.cortadas = Math.min(pecasCorte[idxPecaEditando].cortadas || 0, peca.qtd);
+}
 if (idxPecaEditando !== null && pecasCorte[idxPecaEditando]) {
 pecasCorte[idxPecaEditando] = peca;
 idxPecaEditando = null;
@@ -3974,140 +3977,252 @@ console.error(e);
 alert("Erro: " + e.message);
 }
 }
+function htmlTabelaPecasGrupo(iG) {
+  const g = gruposChapasCalculadas[iG];
+  if (!g) return '';
+  const pecasGrupo = pecasCorte
+    .map((p, i) => ({ p, i }))
+    .filter(x => (x.p.material || 'Padrão') === g.nomeMat && (x.p.espessura || '15mm') === g.espessuraMat);
+
+  let totQ = 0, totC = 0;
+  const linhas = pecasGrupo.map(({ p, i }) => {
+    const q = p.qtd || 1;
+    const cort = Math.min(p.cortadas || 0, q);
+    totQ += q; totC += cort;
+    const pronto = cort >= q;
+    let bolas = '';
+    for (let n = 1; n <= q; n++) {
+      const on = n <= cort;
+      bolas += `<div class="todo-circle ${on ? 'done' : ''}" style="width:24px;height:24px;margin:2px;cursor:pointer" onclick="toggleCortada(${i},${n},${iG})">${on ? '<i class="fas fa-check"></i>' : ''}</div>`;
+    }
+    return `<tr style="${pronto ? 'opacity:.45;' : ''}">
+      <td style="padding:5px;border-bottom:1px solid #333"><div style="display:flex;flex-wrap:wrap;justify-content:center">${bolas}</div></td>
+      <td style="padding:5px;border-bottom:1px solid #333;color:var(--gold);font-weight:bold;text-align:center">${i + 1}</td>
+      <td style="padding:5px;border-bottom:1px solid #333;${pronto ? 'text-decoration:line-through;' : ''}">${esc(p.desc)}</td>
+      <td style="padding:5px;border-bottom:1px solid #333;text-align:center">${q}</td>
+      <td style="padding:5px;border-bottom:1px solid #333;text-align:center;white-space:nowrap">${p.comp}x${p.larg}</td>
+      <td style="padding:5px;border-bottom:1px solid #333;text-align:center">${esc(p.fitaResumo || '-')}</td>
+    </tr>`;
+  }).join('');
+
+  return `<div style="font-size:11px;font-weight:bold;margin-bottom:6px;color:${totC >= totQ && totQ > 0 ? 'var(--green)' : 'var(--orange)'}"><i class="fas fa-check-double"></i> Cortadas: ${totC}/${totQ}</div>
+    <div style="overflow-x:auto;border:1px solid #333;border-radius:8px">
+      <table style="width:100%;border-collapse:collapse;font-size:12px;color:#ddd">
+        <thead><tr style="background:rgba(255,255,255,.06);color:var(--gold);font-size:10px;text-transform:uppercase">
+          <th style="padding:6px">Corte</th><th style="padding:6px">#</th><th style="padding:6px;text-align:left">Peça</th><th style="padding:6px">Qtd</th><th style="padding:6px">C x L</th><th style="padding:6px">Fita</th>
+        </tr></thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    </div>`;
+}
+
+function atualizarTabelaPecas(iG) {
+  const el = document.getElementById('tabela_pecas_g' + iG);
+  if (el) el.innerHTML = htmlTabelaPecasGrupo(iG);
+}
+
+function toggleCortada(iP, n, iG) {
+  const p = pecasCorte[iP];
+  if (!p) return;
+  const atual = p.cortadas || 0;
+  p.cortadas = (n <= atual) ? n - 1 : n;
+  // salva automaticamente se o plano já foi salvo
+  if (planoAtualId) {
+    const i = DB.planos_corte.findIndex(x => x.id === planoAtualId);
+    if (i > -1) {
+      DB.planos_corte[i].pecas = JSON.parse(JSON.stringify(pecasCorte));
+      saveDB();
+    }
+  }
+  atualizarTabelaPecas(iG);
+}  
+let marcasCorte = {};
+
+function salvarMarcasCorte() {
+  if (!planoAtualId) return;
+  const i = DB.planos_corte.findIndex(x => x.id === planoAtualId);
+  if (i > -1) { DB.planos_corte[i].marcas = Object.assign({}, marcasCorte); saveDB(); }
+}
+
+function toggleMarcaPeca(iG, iC, k) {
+  const key = iG + '_' + iC + '_' + k;
+  if (marcasCorte[key]) delete marcasCorte[key]; else marcasCorte[key] = true;
+  desenharCanvasChapa(iG, iC);
+  renderListaChapa(iG, iC);
+  salvarMarcasCorte();
+}
+
+function limparMarcasChapa(iG, iC) {
+  if (!confirm('Limpar as marcações desta chapa?')) return;
+  const pre = iG + '_' + iC + '_';
+  Object.keys(marcasCorte).forEach(k => { if (k.indexOf(pre) === 0) delete marcasCorte[k]; });
+  desenharCanvasChapa(iG, iC);
+  renderListaChapa(iG, iC);
+  salvarMarcasCorte();
+}
+
+function renderListaChapa(iG, iC) {
+  const sh = gruposChapasCalculadas[iG].sheets[iC];
+  const el = document.getElementById(`lista_g${iG}_s${iC}`);
+  if (!el) return;
+  let feitas = 0;
+  const linhas = sh.placed.map((p, k) => {
+    const on = !!marcasCorte[iG + '_' + iC + '_' + k];
+    if (on) feitas++;
+    return `<div onclick="toggleMarcaPeca(${iG},${iC},${k})" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed #333;cursor:pointer;${on ? 'opacity:.5;' : ''}">
+      <div class="todo-circle ${on ? 'done' : ''}" style="width:24px;height:24px;margin:0">${on ? '<i class="fas fa-check"></i>' : ''}</div>
+      <b style="color:var(--gold);min-width:22px">${p.idx_ref}</b>
+      <span style="flex:1;font-size:13px;color:#ddd;${on ? 'text-decoration:line-through;' : ''}">${esc(p.desc)}</span>
+      <span style="font-size:11px;color:#888;white-space:nowrap">${p.origW}x${p.origH}</span>
+    </div>`;
+  }).join('');
+  el.innerHTML = `<div style="font-size:11px;font-weight:bold;margin:8px 0 4px;color:${feitas === sh.placed.length ? 'var(--green)' : 'var(--orange)'}"><i class="fas fa-check-double"></i> Cortadas: ${feitas}/${sh.placed.length}</div>${linhas}`;
+}
+
+function desenharCanvasChapa(iG, iC) {
+  const g = gruposChapasCalculadas[iG];
+  const sh = g.sheets[iC];
+  const cv = document.getElementById(`canvas_g${iG}_s${iC}`);
+  if (!cv) return;
+  const s = 800 / g.chapa_comp;
+  const cW = cv.width, cH = cv.height;
+  const ctx = cv.getContext('2d');
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, cW, cH);
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, cW, cH);
+
+  sh.placed.forEach((p, k) => {
+    let cx = p.x * s, cy = p.y * s, cw = p.w * s, ch = p.h * s;
+    const marcada = !!marcasCorte[iG + '_' + iC + '_' + k];
+    if (marcada) {
+      ctx.fillStyle = 'rgba(48,209,88,0.45)';
+      ctx.fillRect(cx, cy, cw, ch);
+    }
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx, cy, cw, ch);
+    if (p.fitaEdges) {
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      let o = 20 * s;
+      let tE = p.rot ? p.fitaEdges.l1 : p.fitaEdges.c1;
+      let bE = p.rot ? p.fitaEdges.l2 : p.fitaEdges.c2;
+      let lE = p.rot ? p.fitaEdges.c2 : p.fitaEdges.l1;
+      let rE = p.rot ? p.fitaEdges.c1 : p.fitaEdges.l2;
+      ctx.beginPath();
+      if (tE) { ctx.moveTo(cx, cy + o); ctx.lineTo(cx + cw, cy + o); }
+      if (bE) { ctx.moveTo(cx, cy + ch - o); ctx.lineTo(cx + cw, cy + ch - o); }
+      if (lE) { ctx.moveTo(cx + o, cy); ctx.lineTo(cx + o, cy + ch); }
+      if (rE) { ctx.moveTo(cx + cw - o, cy); ctx.lineTo(cx + cw - o, cy + ch); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = '#000';
+    if (cw > 20 && ch > 20) {
+      ctx.font = 'bold 14px Arial';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(p.idx_ref, cx + 4, cy + 4);
+    }
+    if (cw > 40 && ch > 40 && p.desc) {
+      ctx.font = 'bold 12px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      let dTxt = String(p.desc || '').replace('[3D] ', '');
+      if (ctx.measureText(dTxt).width > cw - 4) dTxt = dTxt.substring(0, Math.floor(cw / 8)) + '..';
+      ctx.fillText(dTxt, cx + cw / 2, cy + ch / 2);
+    }
+    if (cw > 40 && ch > 30) {
+      ctx.font = '11px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(p.origW, cx + cw / 2, cy + ch - 4);
+      ctx.save();
+      ctx.translate(cx + 12, cy + ch / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.origH, 0, 0);
+      ctx.restore();
+    }
+    if (marcada) {
+      const r = Math.min(cw, ch) * 0.28;
+      const mx = cx + cw / 2, my = cy + ch / 2;
+      ctx.strokeStyle = '#0a7a2a';
+      ctx.lineWidth = Math.max(3, r * 0.35);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mx - r, my);
+      ctx.lineTo(mx - r * 0.3, my + r * 0.7);
+      ctx.lineTo(mx + r, my - r * 0.7);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
+  });
+}
+
 function desenharMapasVisuais() {
   const c = document.getElementById('container_mapas_visuais');
   c.innerHTML = '';
   if (gruposChapasCalculadas.length === 0) return;
-  c.innerHTML = `<div style="margin-bottom:10px;font-size:11px;color:#aaa"><i class="fas fa-info-circle"></i> Tracejado = Fita Interna • O número no canto da peça corresponde à lista<br><i class="fas fa-search-plus"></i> Toque no mapa para ampliar</div>`;
+  c.innerHTML = `<div style="margin-bottom:10px;font-size:11px;color:#aaa"><i class="fas fa-hand-pointer"></i> Toque na peça (no mapa ou na lista) para marcar como cortada • Tracejado = Fita Interna</div>`;
 
   gruposChapasCalculadas.forEach((g, iG) => {
-    // ---- Lista de peças do grupo ----
-    const pecasGrupo = pecasCorte
-      .map((p, i) => ({ p, n: i + 1 }))
-      .filter(x => (x.p.material || 'Padrão') === g.nomeMat && (x.p.espessura || '15mm') === g.espessuraMat);
+    const t = document.createElement('div');
+    t.innerHTML = `<h3 style="color:var(--cyan);margin-bottom:6px">${esc(g.titulo)} <small style="color:#aaa;font-size:12px">(${g.sheets.length} chapa${g.sheets.length > 1 ? 's' : ''})</small></h3>`;
+    c.appendChild(t);
 
-    const linhas = pecasGrupo.map(({ p, n }) => `
-      <tr>
-        <td style="padding:5px;border-bottom:1px solid #333;color:var(--gold);font-weight:bold;text-align:center">${n}</td>
-        <td style="padding:5px;border-bottom:1px solid #333">${esc(p.desc)}</td>
-        <td style="padding:5px;border-bottom:1px solid #333;text-align:center">${p.qtd}</td>
-        <td style="padding:5px;border-bottom:1px solid #333;text-align:center;white-space:nowrap">${p.comp}x${p.larg}</td>
-        <td style="padding:5px;border-bottom:1px solid #333;text-align:center">${esc(p.fitaResumo || '-')}</td>
-      </tr>`).join('');
-
-    const dM = document.createElement('div');
-    dM.innerHTML = `
-      <h3 style="color:var(--cyan);margin-bottom:6px">${esc(g.titulo)} <small style="color:#aaa;font-size:12px">(${g.sheets.length} chapa${g.sheets.length > 1 ? 's' : ''})</small></h3>
-      <div style="overflow-x:auto;margin-bottom:12px;border:1px solid #333;border-radius:8px">
-        <table style="width:100%;border-collapse:collapse;font-size:12px;color:#ddd">
-          <thead><tr style="background:rgba(255,255,255,.06);color:var(--gold);font-size:10px;text-transform:uppercase">
-            <th style="padding:6px">#</th><th style="padding:6px;text-align:left">Peça</th><th style="padding:6px">Qtd</th><th style="padding:6px">C x L (mm)</th><th style="padding:6px">Fita</th>
-          </tr></thead>
-          <tbody>${linhas}</tbody>
-        </table>
-      </div>`;
-    c.appendChild(dM);
-
-    // ---- Mapas (reduzidos) ----
     const s = 800 / g.chapa_comp;
     const cW = g.chapa_comp * s;
     const cH = g.chapa_larg * s;
 
     g.sheets.forEach((sh, iC) => {
-      // legenda da chapa
-      const cont = {};
       let areaUsada = 0;
-      sh.placed.forEach(p => {
-        cont[p.idx_ref] = cont[p.idx_ref] || { n: 0, desc: p.desc, w: p.origW, h: p.origH };
-        cont[p.idx_ref].n++;
-        areaUsada += p.w * p.h;
-      });
+      sh.placed.forEach(p => { areaUsada += p.w * p.h; });
       const aprov = Math.round((areaUsada / (g.chapa_comp * g.chapa_larg)) * 100);
-      const legenda = Object.keys(cont).sort((a, b) => a - b).map(k =>
-        `<div style="font-size:11px;padding:3px 0;border-bottom:1px dashed #333;color:#ddd"><b style="color:var(--gold)">${k}</b> • ${cont[k].n}x ${esc(cont[k].desc)} <span style="color:#888">(${cont[k].w}x${cont[k].h})</span></div>`
-      ).join('');
 
       const dW = document.createElement('div');
-      dW.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:18px;background:rgba(255,255,255,.02);padding:10px;border-radius:10px;border:1px solid #333';
+      dW.style.cssText = 'margin-bottom:18px;background:rgba(255,255,255,.02);padding:8px;border-radius:10px;border:1px solid #333;box-sizing:border-box;width:100%';
       dW.innerHTML = `
-        <div style="flex:1 1 280px;max-width:460px;min-width:0">
-          <h5 style="margin:0 0 6px 0;color:#fff">Chapa ${iC + 1}</h5>
-          <div id="wrap_canvas_g${iG}_s${iC}"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px">
+          <h5 style="margin:0;color:#fff">Chapa ${iC + 1}</h5>
+          <span style="font-size:11px;color:var(--green);font-weight:bold">Aproveitamento: ${aprov}%</span>
         </div>
-        <div style="flex:1 1 180px;min-width:160px">
-          <div style="font-size:11px;color:var(--green);font-weight:bold;margin-bottom:6px">Aproveitamento: ${aprov}%</div>
-          ${legenda}
-        </div>`;
+        <div id="wrap_canvas_g${iG}_s${iC}"></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btn_ampliar_g${iG}_s${iC}" class="btn-outline" style="color:var(--cyan);border-color:var(--cyan);margin:0;padding:8px;font-size:11px"><i class="fas fa-search-plus"></i> AMPLIAR</button>
+          <button class="btn-outline" style="color:var(--orange);border-color:var(--orange);margin:0;padding:8px;font-size:11px" onclick="limparMarcasChapa(${iG},${iC})"><i class="fas fa-eraser"></i> LIMPAR MARCAS</button>
+        </div>
+        <div id="lista_g${iG}_s${iC}"></div>`;
       c.appendChild(dW);
 
       const cv = document.createElement('canvas');
       cv.width = cW;
       cv.height = cH;
       cv.id = `canvas_g${iG}_s${iC}`;
-      cv.style.cssText = 'cursor:pointer;width:100%;max-width:100%;border-radius:8px;display:block';
-      cv.onclick = () => {
+      // cabe na tela mantendo a proporção
+      cv.style.cssText = `cursor:pointer;display:block;margin:0 auto;height:auto;border-radius:8px;background:#fff;width:min(100%, calc((100vh - 140px) * ${cW / cH}))`;
+      cv.onclick = e => {
+        const r = cv.getBoundingClientRect();
+        const x = (e.clientX - r.left) * cv.width / r.width / s;
+        const y = (e.clientY - r.top) * cv.height / r.height / s;
+        for (let k = sh.placed.length - 1; k >= 0; k--) {
+          const p = sh.placed[k];
+          if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) { toggleMarcaPeca(iG, iC, k); break; }
+        }
+      };
+      document.getElementById(`wrap_canvas_g${iG}_s${iC}`).appendChild(cv);
+      document.getElementById(`btn_ampliar_g${iG}_s${iC}`).onclick = () => {
         document.getElementById('imgMapaFullscreen').src = cv.toDataURL();
         document.getElementById('modalMapaFullscreen').style.display = 'flex';
       };
-      document.getElementById(`wrap_canvas_g${iG}_s${iC}`).appendChild(cv);
 
-      let ctx = cv.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, cW, cH);
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(0, 0, cW, cH);
-
-      sh.placed.forEach(p => {
-        let cx = p.x * s, cy = p.y * s, cw = p.w * s, ch = p.h * s;
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(cx, cy, cw, ch);
-        if (p.fitaEdges) {
-          ctx.lineWidth = 2;
-          ctx.setLineDash([4, 4]);
-          let o = 20 * s;
-          let tE = p.rot ? p.fitaEdges.l1 : p.fitaEdges.c1;
-          let bE = p.rot ? p.fitaEdges.l2 : p.fitaEdges.c2;
-          let lE = p.rot ? p.fitaEdges.c2 : p.fitaEdges.l1;
-          let rE = p.rot ? p.fitaEdges.c1 : p.fitaEdges.l2;
-          ctx.beginPath();
-          if (tE) { ctx.moveTo(cx, cy + o); ctx.lineTo(cx + cw, cy + o); }
-          if (bE) { ctx.moveTo(cx, cy + ch - o); ctx.lineTo(cx + cw, cy + ch - o); }
-          if (lE) { ctx.moveTo(cx + o, cy); ctx.lineTo(cx + o, cy + ch); }
-          if (rE) { ctx.moveTo(cx + cw - o, cy); ctx.lineTo(cx + cw - o, cy + ch); }
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        ctx.fillStyle = '#000';
-        if (cw > 20 && ch > 20) {
-          ctx.font = 'bold 14px Arial';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.fillText(p.idx_ref, cx + 4, cy + 4);
-        }
-        if (cw > 40 && ch > 40 && p.desc) {
-          ctx.font = 'bold 12px Arial';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          let dTxt = String(p.desc || '').replace('[3D] ', '');
-          if (ctx.measureText(dTxt).width > cw - 4) dTxt = dTxt.substring(0, Math.floor(cw / 8)) + '..';
-          ctx.fillText(dTxt, cx + cw / 2, cy + ch / 2);
-        }
-        if (cw > 40 && ch > 30) {
-          ctx.font = '11px Arial';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'bottom';
-          ctx.fillText(p.origW, cx + cw / 2, cy + ch - 4);
-          ctx.save();
-          ctx.translate(cx + 12, cy + ch / 2);
-          ctx.rotate(-Math.PI / 2);
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(p.origH, 0, 0);
-          ctx.restore();
-        }
-      });
+      desenharCanvasChapa(iG, iC);
+      renderListaChapa(iG, iC);
     });
   });
 }
