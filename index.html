@@ -201,7 +201,6 @@ body{background:#fff !important;margin:0;padding:0}
 <span style="color:var(--gold); font-size: 13px; font-weight: bold; text-transform: uppercase;"><i class="fas fa-chart-pie"></i> Balanço Mensal</span>
 <div style="display:flex; gap:5px;">
 <select id="filtro_ano" onchange="renderizarGrafico()" style="padding: 6px 10px; background: #2b2d3a; border: 1px solid #444; border-radius: 8px; color: white; font-size: 12px; outline: none; width: auto; margin:0;">
-<option>
 </select>
 <select id="filtro_mes" onchange="renderizarGrafico()" style="padding: 6px 10px; background: #2b2d3a; border: 1px solid #444; border-radius: 8px; color: white; font-size: 12px; outline: none; width: auto; margin:0;">
 <option value="01">Jan</option><option value="02">Fev</option><option value="03">Mar</option><option value="04">Abr</option><option value="05">Mai</option><option value="06">Jun</option><option value="07">Jul</option><option value="08">Ago</option><option value="09">Set</option><option value="10">Out</option><option value="11">Nov</option><option value="12">Dez</option>
@@ -475,6 +474,8 @@ body{background:#fff !important;margin:0;padding:0}
 <div style="text-align:center; font-size:12px; color:#aaa; margin-bottom: 10px;">Dados salvos automaticamente e offline.</div>
 <div id="sync_status_box" style="padding:10px; border-radius:8px; margin-bottom:10px; font-size:11px; font-weight:bold; text-align:center; background:rgba(255,255,255,0.03); border:1px solid #444; color:#888;">Verificando conexão...</div>
 <button class="btn-outline" style="color:var(--green); border-color:var(--green);" onclick="exportarBackup()"><i class="fas fa-download"></i> BACKUP MANUAL</button>
+<button class="btn-outline" style="color:var(--cyan); border-color:var(--cyan);" onclick="exportarCSV('pedidos')"><i class="fas fa-file-csv"></i> EXPORTAR PEDIDOS (EXCEL)</button>
+<button class="btn-outline" style="color:var(--cyan); border-color:var(--cyan);" onclick="exportarCSV('gastos')"><i class="fas fa-file-csv"></i> EXPORTAR GASTOS (EXCEL)</button>
 <button class="btn-outline" style="color:var(--blue); border-color:var(--blue);" onclick="document.getElementById('import_file').click()"><i class="fas fa-upload"></i> RESTAURAR BACKUP</button>
 <input type="file" id="import_file" style="display:none" accept=".json" onchange="importarBackup(event)">
 <button class="btn-outline" style="color:var(--orange); border-color:var(--orange);" onclick="forcarSyncCompleto()"><i class="fas fa-sync"></i> FORÇAR SINCRONIZAÇÃO</button>
@@ -646,6 +647,7 @@ body{background:#fff !important;margin:0;padding:0}
 <label>Localização</label><input type="text" id="e_localizacao">
 <label>Link do Produto (URL)</label><input type="url" id="e_link" placeholder="https://...">
 <label>Quantidade</label><input type="number" id="e_qtd">
+<label>Estoque mínimo (avisa no Painel)</label><input type="number" id="e_min" min="0" placeholder="0 = sem aviso">
 <label>Valor Venda (R$)</label><input type="number" id="e_venda">
 <button onclick="salvarEstoque()" style="width:100%;padding:15px;background:var(--orange);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:15px;cursor:pointer">SALVAR</button>
 <button onclick="fecharModais()" style="width:100%;background:none;border:none;color:#888;margin-top:10px;cursor:pointer">Cancelar</button>
@@ -914,7 +916,6 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="area-impressao"></div>
 </div>
 <script>
-}  
 // ============ FIREBASE CONFIG ============
 const firebaseConfig = {
 apiKey: "AIzaSyB1c4Mir1IEc5DyIHUncWUzoNk7ocYXAcg",
@@ -1254,6 +1255,7 @@ carregarDados();
 function limparBancoDados() {
 const resp = prompt("Digite APAGAR para confirmar a exclusão TOTAL da nuvem:");
 if (resp === "APAGAR") {
+exportarBackup();
 database.ref('alvesProDB').remove().then(() => {
 localStorage.removeItem('alvesProDB');
 location.reload();
@@ -1261,6 +1263,22 @@ location.reload();
 } else if (resp !== null) {
 showToast("Cancelado. Digite exatamente APAGAR.", "error");
 }
+}
+function exportarCSV(tipo) {
+const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+const n = v => String(parseFloat(v || 0).toFixed(2)).replace('.', ',');
+let linhas;
+if (tipo === 'gastos') {
+linhas = [['Data', 'Descrição', 'Categoria', 'Valor']].concat((DB.gastos || []).map(g => [formatarDataBR(g.data), g.descricao, (CAT_GASTOS[g.categoria || 'outros'] || CAT_GASTOS.outros).nome, n(g.valor)]));
+} else {
+linhas = [['Data', 'Cliente', 'Tipo', 'Status', 'Serviço', 'Total', 'Pago', 'Resta']].concat((DB.servicos || []).filter(p => p.tipo !== 'compromisso').map(p => [formatarDataBR(p.data), p.cliente, p.tipo, p.status, (p.servico || '').replace(/\s+/g, ' '), n(p.total), n(p.pago), n(Math.max(0, (p.total || 0) - (p.pago || 0)))]));
+}
+const csv = '\ufeff' + linhas.map(l => l.map(q).join(';')).join('\r\n');
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+a.download = tipo + '_' + hojeLocal() + '.csv';
+a.click();
+showToast('Planilha exportada!', 'success');
 }
 function exportarBackup() {
 const d = JSON.stringify(DB, null, 2);
@@ -1663,7 +1681,7 @@ dadosEstoque.forEach(e => {
 if ((e.item || '').toLowerCase().includes(t)) {
 let lH = e.localizacao ? `<span style="font-size:10px; color:#888; display:block;"><i class="fas fa-map-pin"></i> Loc: ${esc(e.localizacao)}</span>` : '';
 let linkH = e.link ? `<a href="${esc(e.link)}" target="_blank" style="color:var(--cyan); text-decoration:none; font-size:11px; display:inline-block; margin-top:5px; background:rgba(90,200,250,0.1); padding:4px 8px; border-radius:4px;"><i class="fas fa-external-link-alt"></i> Ver Produto</a>` : '';
-if (dE) dE.innerHTML += `<div class="item-card" style="border-left-color:var(--orange)"><div class="card-header"><h4 onclick="editarEstoque(${e.id})">${esc(e.item)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('estoque', ${e.id})"></i></div>${lH}${linkH}<div class="info-linha"><span>Qtd: <b>${e.quantidade} UN</b></span> | <span>Venda: <b style="color:var(--green)">R$ ${formatMoeda(e.valor_venda)}</b></span> | <span>Subtotal: <b style="color:var(--cyan)">R$ ${formatMoeda((parseInt(e.quantidade) || 0) * (parseFloat(e.valor_venda) || 0))}</b></span></div></div>`;
+if (dE) dE.innerHTML += `<div class="item-card" style="border-left-color:var(--orange)"><div class="card-header"><h4 onclick="editarEstoque(${e.id})">${esc(e.item)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('estoque', ${e.id})"></i></div>${lH}${linkH}<div class="info-linha"><span>Qtd: <b style="color:${(e.minimo>0&&(parseInt(e.quantidade)||0)<=e.minimo)?'var(--red)':'inherit'}">${e.quantidade} UN</b>${(e.minimo>0&&(parseInt(e.quantidade)||0)<=e.minimo)?' <span class="badge-urgencia" style="color:var(--red);border:1px solid var(--red)">⚠️ ESTOQUE BAIXO (mín. '+e.minimo+')</span>':''}</span> | <span>Venda: <b style="color:var(--green)">R$ ${formatMoeda(e.valor_venda)}</b></span> | <span>Subtotal: <b style="color:var(--cyan)">R$ ${formatMoeda((parseInt(e.quantidade) || 0) * (parseFloat(e.valor_venda) || 0))}</b></span></div></div>`;
 }
 });
 renderizarListaGastos(t);
@@ -1727,12 +1745,17 @@ function atualizarAlertasHome() {
   }));
   const atras = (dadosPedidos || []).filter(p => p.tipo === 'compromisso' && p.status !== 'concluido' && p.data && p.data < hj).length;
   const caixa = (cor, txt) => `<div style="background:${cor}15;border:1px solid ${cor};border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;font-weight:bold;color:${cor}">${txt}</div>`;
+  const baixo = (dadosEstoque || []).filter(e => (e.minimo || 0) > 0 && (parseInt(e.quantidade) || 0) <= e.minimo).length;
+  const abertos = (dadosPedidos || []).filter(p => p.tipo === 'servico' && p.status !== 'concluido').length;
   let h = '';
+  if (baixo) h += caixa('#ff9f0a', `📦 ${baixo} item(ns) com estoque baixo`);
+  if (abertos) h += caixa('#0a84ff', `🛠️ ${abertos} pedido(s) em aberto`);
   if (venc) h += caixa('#ff453a', `⚠️ ${venc} parcela(s) vencida(s): R$ ${formatMoeda(vV)}`);
   if (prox) h += caixa('#ff9f0a', `⏰ ${prox} parcela(s) vencem em 7 dias: R$ ${formatMoeda(vP)}`);
   if (atras) h += caixa('#af52de', `📅 ${atras} compromisso(s) atrasado(s) na Agenda`);
   el.innerHTML = h;
-}  
+}
+atualizarAlertasHome();
 renderizarGrafico();
 }
 // ============ AGENDA (URGÊNCIA + FILTROS + ORDENAÇÃO) ============
@@ -2918,7 +2941,7 @@ if (p.tipo === 'orcamento') {
 iP = '';
 obsFooter = `<div style="margin-top:20px; padding:15px; background:#f9f9f9; border-left:4px solid #5ac8fa; border-radius:4px; font-size:13px; color:#333; line-height:1.6;"><strong style="font-size:14px; color:#000;">Observações Importantes:</strong><br>• Neste valor estão inclusos: todos os materiais descritos, fabricação sob medida, frete e mão de obra de montagem no local.<br>• Limpeza pós-obra e regulagem fina das portas e gavetas já contempladas.<br>• Validade deste orçamento: 15 dias.<br><br><em>Fico à inteira disposição para esclarecer qualquer dúvida ou ajustarmos os detalhes.</em></div>`;
 } else {
-let vD = p.total - p.pago;
+let vD = Math.max(0, (p.total||0) - (p.pago||0));
 if (vD <= 0) iP = `<strong style="color:green;font-size:16px;">TOTALMENTE PAGO</strong>`;
 else {
 iP = `Meios de Pagamento: Dinheiro ou Pix.<br><strong>Chave PIX:</strong> ${esc(eP)}`;
@@ -2973,7 +2996,7 @@ else txt += `- Mão de Obra / Serviço\n`;
 }
 txt += `--------------------------------------\n*TOTAL GERAL: R$ ${formatMoeda(p.total)}*\n--------------------------------------\n`;
 if (p.tipo !== 'orcamento') {
-let vD = p.total - p.pago;
+let vD = Math.max(0, (p.total||0) - (p.pago||0));
 if (p.pago > 0) txt += `*Valor Recebido:* R$ ${formatMoeda(p.pago)}\n`;
 let dPg = '';
 if (p.pago_entrada > 0) dPg += `   • Entrada: R$ ${formatMoeda(p.pago_entrada)} (${formatarDataBR(p.data_entrada) || '-'})\n`;
@@ -3120,6 +3143,7 @@ item: document.getElementById('e_item').value,
 localizacao: document.getElementById('e_localizacao').value,
 link: document.getElementById('e_link').value,
 quantidade: parseInt(document.getElementById('e_qtd').value) || 0,
+minimo: parseInt(document.getElementById('e_min').value) || 0,
 valor_venda: parseFloat(document.getElementById('e_venda').value) || 0
 };
 if (document.getElementById('e_id').value) {
@@ -3136,6 +3160,7 @@ document.getElementById('e_item').value = e.item;
 document.getElementById('e_localizacao').value = e.localizacao || '';
 document.getElementById('e_link').value = e.link || '';
 document.getElementById('e_qtd').value = e.quantidade;
+document.getElementById('e_min').value = e.minimo || '';
 document.getElementById('e_venda').value = e.valor_venda;
 document.getElementById('modalEstoque').style.display = 'flex';
 }
@@ -3915,7 +3940,7 @@ let p = gr.pecas_flat[i];
 let fN = (p.w <= gr.chapa_comp && p.h <= gr.chapa_larg);
 let fR = pR && (p.h <= gr.chapa_comp && p.w <= gr.chapa_larg);
 if (!fN && !fR) {
-alert(`ERRO: Peça "${p.desc}" (${p.w}x${p.h}) maior q chapa!`);
+showToast(`Peça "${p.desc}" (${p.w}x${p.h}) é maior que a chapa!`, "error");
 return;
 }
 }
