@@ -190,17 +190,18 @@ body{background:#fff !important;margin:0;padding:0}
 <div class="menu-item" onclick="mudarTela('tela_config')"><i class="fas fa-cog" style="color:#aaa"></i>Ajustes</div>
 </div>
 <div id="barra_busca" class="busca-container">
-<input type="text" id="input_busca" class="busca-input" placeholder="Pesquisar..." oninput="renderizarTudo()">
+<input type="text" id="input_busca" class="busca-input" placeholder="Pesquisar..." oninput="buscarComDelay()">
 <i class="fas fa-search"></i>
-</div>
+</div> 
 <!-- TELAS -->
 <div id="tela_home" class="tela ativa">
+<div id="home_alertas"></div>
 <div style="background:var(--card); padding:20px; border-radius:15px; border: 1px solid var(--gold); margin-bottom: 15px;">
 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding-bottom: 12px; margin-bottom: 15px;">
 <span style="color:var(--gold); font-size: 13px; font-weight: bold; text-transform: uppercase;"><i class="fas fa-chart-pie"></i> Balanço Mensal</span>
 <div style="display:flex; gap:5px;">
 <select id="filtro_ano" onchange="renderizarGrafico()" style="padding: 6px 10px; background: #2b2d3a; border: 1px solid #444; border-radius: 8px; color: white; font-size: 12px; outline: none; width: auto; margin:0;">
-<option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option>
+<option>
 </select>
 <select id="filtro_mes" onchange="renderizarGrafico()" style="padding: 6px 10px; background: #2b2d3a; border: 1px solid #444; border-radius: 8px; color: white; font-size: 12px; outline: none; width: auto; margin:0;">
 <option value="01">Jan</option><option value="02">Fev</option><option value="03">Mar</option><option value="04">Abr</option><option value="05">Mai</option><option value="06">Jun</option><option value="07">Jul</option><option value="08">Ago</option><option value="09">Set</option><option value="10">Out</option><option value="11">Nov</option><option value="12">Dez</option>
@@ -913,6 +914,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="area-impressao"></div>
 </div>
 <script>
+}  
 // ============ FIREBASE CONFIG ============
 const firebaseConfig = {
 apiKey: "AIzaSyB1c4Mir1IEc5DyIHUncWUzoNk7ocYXAcg",
@@ -931,6 +933,8 @@ servicos: [], estoque: [], catalogo_servicos: [], gastos: [],
 orcamentos: [], compras: [], planos_corte: [], pendencias: [],
 lembretes: [], a_pagar: [], config: {}
 };
+let _bt;
+function buscarComDelay() { clearTimeout(_bt); _bt = setTimeout(renderizarTudo, 250); }
 let isInitialLoad = true;
 let isSyncing = false;
 let isOnline = navigator.onLine;
@@ -948,6 +952,7 @@ let filtroAPagarAtual = 'todos';
 let pagamentosTempAPagar = [];
 let parcelasTempAPagar = [];
 let idxPecaEditando = null;
+let marcasCorte = {};
 let deferredPrompt = null;
 // ============ FILTROS + URGÊNCIA (PEDIDOS / AGENDA / LEMBRETES) ============
 let filtroPedidoAtual = 'todos';
@@ -1614,7 +1619,7 @@ cntPed.todos++;
 if (cntPed[st] !== undefined) cntPed[st]++;
 }
 if (ehPedido && filtroPedidoAtual !== 'todos' && st !== filtroPedidoAtual) return;
-let vD = p.total - p.pago;
+let vD = Math.max(0, (p.total||0) - (p.pago||0));
 let iS = '';
 let eF = [p.endereco, p.numero, p.complemento, p.cidade].filter(Boolean).join(', ');
 if (eF) iS = `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(eF)}" target="_blank" style="display:inline-block; font-size:11px; color:var(--cyan); margin-top:5px; text-decoration:none; padding:4px 8px; background:rgba(90,200,250,0.1); border-radius:4px; border:1px solid rgba(90,200,250,0.2);"><i class="fas fa-map-marked-alt"></i> ${esc(eF)} (Abrir GPS)</a>`;
@@ -1707,6 +1712,27 @@ if (dL) dL.innerHTML += `<div class="item-card" style="border-left-color:${color
 });
 renderizarAPagar();
 renderizarResumoEstoque();
+function atualizarAlertasHome() {
+  const el = document.getElementById('home_alertas');
+  if (!el) return;
+  const hj = hojeLocal();
+  const lim = new Date(); lim.setDate(lim.getDate() + 7);
+  const l7 = lim.getFullYear() + '-' + String(lim.getMonth() + 1).padStart(2, '0') + '-' + String(lim.getDate()).padStart(2, '0');
+  let venc = 0, prox = 0, vV = 0, vP = 0;
+  (dadosAPagar || []).forEach(a => (a.parcelas || []).forEach(p => {
+    if (p.pago || !p.venc) return;
+    const v = parseFloat(p.valor) || 0;
+    if (p.venc < hj) { venc++; vV += v; }
+    else if (p.venc <= l7) { prox++; vP += v; }
+  }));
+  const atras = (dadosPedidos || []).filter(p => p.tipo === 'compromisso' && p.status !== 'concluido' && p.data && p.data < hj).length;
+  const caixa = (cor, txt) => `<div style="background:${cor}15;border:1px solid ${cor};border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;font-weight:bold;color:${cor}">${txt}</div>`;
+  let h = '';
+  if (venc) h += caixa('#ff453a', `⚠️ ${venc} parcela(s) vencida(s): R$ ${formatMoeda(vV)}`);
+  if (prox) h += caixa('#ff9f0a', `⏰ ${prox} parcela(s) vencem em 7 dias: R$ ${formatMoeda(vP)}`);
+  if (atras) h += caixa('#af52de', `📅 ${atras} compromisso(s) atrasado(s) na Agenda`);
+  el.innerHTML = h;
+}  
 renderizarGrafico();
 }
 // ============ AGENDA (URGÊNCIA + FILTROS + ORDENAÇÃO) ============
@@ -2009,7 +2035,7 @@ rahJ91ZuNL8Y2px8iYciYeHN8sfSh5eXH8();
 renderParcelasAPagar();
 calcularRestanteAPagar();
 }
-function rahJ91ZuNL8Y2px8iYciYeHN8sfSh5eXH8() {
+function renderHistoricoAPagar() {
 const c = document.getElementById('ap_historico_container');
 if (!c) return;
 if (pagamentosTempAPagar.length === 0) {
@@ -3974,7 +4000,7 @@ desenharMapasVisuais();
 showToast("Otimização concluída!", "success");
 } catch (e) {
 console.error(e);
-alert("Erro: " + e.message);
+showToast("Erro: " + e.message, "error");
 }
 }
 function htmlTabelaPecasGrupo(iG) {
@@ -4036,7 +4062,6 @@ function toggleCortada(iP, n, iG) {
   }
   atualizarTabelaPecas(iG);
 }  
-let marcasCorte = {};
 
 function salvarMarcasCorte() {
   if (!planoAtualId) return;
@@ -4854,6 +4879,11 @@ setTimeout(() => window.print(), 300);
 window.onload = () => {
 const m = new Date().getMonth() + 1;
 const y = new Date().getFullYear();
+const sa = document.getElementById('filtro_ano');
+for (let a = y - 2; a <= y + 2; a++) {
+  const o = document.createElement('option');
+  o.value = a; o.textContent = a; sa.appendChild(o);
+}  
 document.getElementById('filtro_mes').value = m < 10 ? '0' + m : '' + m;
 document.getElementById('filtro_ano').value = y;
 document.getElementById('ap_mes_ref').value = hojeLocal().slice(0, 7);
