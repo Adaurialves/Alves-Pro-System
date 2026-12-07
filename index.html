@@ -940,10 +940,11 @@ const m = {};
 (DB.gastos || []).forEach(g => { if (g.recibo_foto) m['g_' + g.id] = g.recibo_foto; });
 return m;
 }
-function leanDB() {
-const c = Object.assign({}, DB);
-c.servicos = (DB.servicos || []).map(p => { if (!p.fotos) return p; const q = Object.assign({}, p); delete q.fotos; return q; });
-c.gastos = (DB.gastos || []).map(g => { if (!g.recibo_foto) return g; const q = Object.assign({}, g); delete q.recibo_foto; return q; });
+function leanDB() { return leanDe(DB); }
+function leanDe(B) {
+const c = Object.assign({}, B);
+c.servicos = (B.servicos || []).map(p => { if (!p.fotos) return p; const q = Object.assign({}, p); delete q.fotos; return q; });
+c.gastos = (B.gastos || []).map(g => { if (!g.recibo_foto) return g; const q = Object.assign({}, g); delete q.recibo_foto; return q; });
 return c;
 }
 function anexarFotos() {
@@ -1001,6 +1002,29 @@ Promise.resolve(saveDB()).finally(() => { migrandoFotos = false; });
 }
 });
 });
+}
+// ============ SALVAMENTO POR COLEÇÃO ============
+const COLS = ['servicos', 'estoque', 'catalogo_servicos', 'gastos', 'orcamentos', 'compras', 'planos_corte', 'pendencias', 'lembretes', 'a_pagar', 'config'];
+let snapCol = {};
+function snapDe(o) { const l = leanDe(o || {}); const r = {}; COLS.forEach(c => { r[c] = JSON.stringify(l[c] === undefined ? null : l[c]); }); return r; }
+function mesclarDB(cloud, local) {
+const out = Object.assign({}, cloud);
+out.col_ts = Object.assign({}, cloud.col_ts || {});
+const up = {};
+COLS.forEach(c => {
+const tc = cloud.col_ts ? (cloud.col_ts[c] || 0) : (cloud.last_updated || 0);
+const tl = local.col_ts ? (local.col_ts[c] || 0) : (local.last_updated || 0);
+if (tl > tc && JSON.stringify(local[c]) !== JSON.stringify(cloud[c])) {
+out[c] = local[c]; out.col_ts[c] = tl; up[c] = local[c] === undefined ? null : local[c];
+}
+});
+out.last_updated = Math.max(cloud.last_updated || 0, local.last_updated || 0);
+return { db: out, up };
+}
+function enviarColecoes(up) {
+const u = Object.assign({}, up, { last_updated: DB.last_updated || Date.now(), col_ts: DB.col_ts || {} });
+isSyncing = true;
+return database.ref('alvesProDB').update(u).finally(() => setTimeout(() => { isSyncing = false; }, 600));
 }
 // ============ FIREBASE CONFIG ============
 const firebaseConfig = {
@@ -1214,12 +1238,15 @@ DB.config = DB.config || {};
 function saveDB() {
 DB.last_updated = Date.now();
 sincronizarFotos();
+DB.col_ts = DB.col_ts || {};
+const mudouCols = {};
+{ const lean = leanDB(); COLS.forEach(c => { const v = lean[c] === undefined ? null : lean[c]; const js = JSON.stringify(v); if (snapCol[c] !== js) { DB.col_ts[c] = DB.last_updated; mudouCols[c] = v; snapCol[c] = js; } }); }
 try { localStorage.setItem('alvesProDB', JSON.stringify(leanDB())); }
 catch (e) { showToast('Memória local cheia (muitas fotos?)', 'error'); }
 if (!isOnline) return Promise.resolve();
 isSyncing = true;
 updateSyncIndicator('saving', 'Salvando...');
-const envio = Promise.resolve().then(() => database.ref('alvesProDB').set(leanDB())).then(() => 'ok');
+const envio = Promise.resolve().then(() => Object.keys(mudouCols).length ? database.ref('alvesProDB').update(Object.assign({}, mudouCols, { last_updated: DB.last_updated, col_ts: DB.col_ts })) : null).then(() => 'ok');
 const limite = new Promise(r => setTimeout(() => r('timeout'), 8000));
 return Promise.race([envio, limite]).then(r => {
 if (r === 'ok') updateSyncIndicator('synced', 'Salvo');
@@ -1234,6 +1261,7 @@ function initDB() {
 if (dbIniciado) return;
 dbIniciado = true;
 iniciarFotosNuvem();
+try { snapCol = snapDe(JSON.parse(localStorage.getItem('alvesProDB') || '{}')); } catch (e) { }
 let primeiraCarga = true;
 const l = localStorage.getItem('alvesProDB');
 let localDB = l ? JSON.parse(l) : null;
@@ -1241,31 +1269,12 @@ database.ref('alvesProDB').on('value', (s) => {
 if (isSyncing) return;
 const cloudDB = s.val();
 if (cloudDB && localDB) {
-const cT = cloudDB.last_updated || 0;
-const lT = localDB.last_updated || 0;
-if (cT > lT) {
-DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(leanDB()));
-if (!isInitialLoad) {
-updateSyncIndicator('synced', 'Atualizado');
-carregarDados();
-}
-} else if (lT > cT) {
-DB = localDB;
-if (isOnline) {
-isSyncing = true;
-updateSyncIndicator('saving', 'Enviando...');
-database.ref('alvesProDB').set(DB).then(() => {
-isSyncing = false;
-updateSyncIndicator('synced', 'Enviado');
-}).catch(e => {
-isSyncing = false;
-updateSyncIndicator('error', 'Erro');
-});
-}
-} else {
-DB = cloudDB;
-}
+const base = primeiraCarga ? localDB : DB;
+const r = mesclarDB(cloudDB, leanDe(base));
+DB = r.db;
+try { localStorage.setItem('alvesProDB', JSON.stringify(leanDB())); } catch (e) { }
+if (Object.keys(r.up).length && isOnline) { updateSyncIndicator('saving', 'Enviando...'); enviarColecoes(r.up).then(() => updateSyncIndicator('synced', 'Enviado')).catch(() => updateSyncIndicator('error', 'Erro')); }
+else if (!isInitialLoad) updateSyncIndicator('synced', 'Atualizado');
 } else if (cloudDB) {
 DB = cloudDB;
 localStorage.setItem('alvesProDB', JSON.stringify(leanDB()));
@@ -1277,6 +1286,7 @@ database.ref('alvesProDB').set(DB).then(() => { isSyncing = false; }).catch(e =>
 }
 }
 garantirArraysDB();
+snapCol = snapDe(DB);
 if (primeiraCarga) {
 primeiraCarga = false;
 isInitialLoad = false;
@@ -1300,29 +1310,25 @@ updateSyncStatusBox();
 }
 }
 function syncOfflineData() {
-const l = localStorage.getItem('alvesProDB');
-if (!l) return;
-let localDB = JSON.parse(l);
-database.ref('alvesProDB').once('value').then(s => {
-const cloudDB = s.val();
-let cT = cloudDB ? (cloudDB.last_updated || 0) : 0;
-let lT = localDB.last_updated || 0;
-if (lT > cT) {
-isSyncing = true;
-database.ref('alvesProDB').set(localDB).then(() => {
-isSyncing = false;
-DB = localDB;
+database.ref('alvesProDB').once('value').then(sn => {
+const cloudDB = sn.val();
+if (!cloudDB) {
+const l = leanDB(), all = {};
+COLS.forEach(c => { all[c] = l[c] === undefined ? null : l[c]; });
+return enviarColecoes(all).then(() => { snapCol = snapDe(DB); updateSyncIndicator('synced', 'Sincronizado!'); });
+}
+const r = mesclarDB(cloudDB, leanDB());
+DB = r.db;
+try { localStorage.setItem('alvesProDB', JSON.stringify(leanDB())); } catch (e) { }
+const envio = Object.keys(r.up).length ? enviarColecoes(r.up) : Promise.resolve();
+return envio.then(() => {
+snapCol = snapDe(DB);
+garantirArraysDB();
 updateSyncIndicator('synced', 'Sincronizado!');
 showToast('Dados sincronizados!', 'success');
 carregarDados();
-}).catch(e => { isSyncing = false; updateSyncIndicator('error', 'Erro'); });
-} else {
-DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(leanDB()));
-updateSyncIndicator('synced', 'Atualizado!');
-carregarDados();
-}
-}).catch(e => { console.error(e); });
+});
+}).catch(e => { console.error(e); updateSyncIndicator('error', 'Erro'); });
 }
 function forcarSyncCompleto() {
 if (!isOnline) return showToast('Sem internet!', 'error');
