@@ -568,6 +568,11 @@ body{background:#fff !important;margin:0;padding:0}
 <input type="date" id="f_parcela3_data" style="margin:0; padding:10px; font-size:12px;">
 </div>
 </div>
+<div id="pr_wrap" style="background:rgba(10,132,255,0.08);border:1px solid rgba(10,132,255,0.3);border-radius:10px;padding:12px;margin-bottom:15px">
+<label style="color:var(--blue);margin-bottom:8px"><i class="fas fa-calendar-check"></i> Parcelas a receber (saldo)</label>
+<div style="display:flex;gap:8px"><div style="flex:1"><label style="font-size:10px">Nº de parcelas</label><input type="number" id="pr_qtd" value="3" min="1"></div><div style="flex:1"><label style="font-size:10px">1º vencimento</label><input type="date" id="pr_primeiro"></div></div>
+<button class="btn-outline" style="color:var(--blue);border-color:var(--blue);margin-bottom:5px" onclick="gerarParcelasReceber()"><i class="fas fa-magic"></i> GERAR PARCELAS DO SALDO</button>
+<div id="pr_container"></div></div>
 </div>
 <label>Endereço</label><input type="text" id="f_endereco">
 <div style="display:flex;gap:10px">
@@ -1025,6 +1030,69 @@ function enviarColecoes(up) {
 const u = Object.assign({}, up, { last_updated: DB.last_updated || Date.now(), col_ts: DB.col_ts || {} });
 isSyncing = true;
 return database.ref('alvesProDB').update(u).finally(() => setTimeout(() => { isSyncing = false; }, 600));
+}
+// ============ PARCELAS A RECEBER ============
+let parcelasReceberTemp = [];
+function recebidoParcelasTemp() { return parcelasReceberTemp.filter(x => x.recebido).reduce((a, x) => a + (parseFloat(x.valor) || 0), 0); }
+function listaRecebimentos(p) {
+const r = [];
+[[p.pago_entrada, p.data_entrada], [p.pago_parcela1, p.data_parcela1], [p.pago_parcela2, p.data_parcela2], [p.pago_parcela3, p.data_parcela3]].forEach(a => { if (a[0] > 0) r.push({ valor: a[0], data: a[1] }); });
+(p.parcelas_receber || []).forEach(x => { if (x.recebido) r.push({ valor: parseFloat(x.valor) || 0, data: x.data_receb || x.venc }); });
+return r;
+}
+function gerarParcelasReceber() {
+const g = id => parseFloat(document.getElementById(id).value) || 0;
+const saldo = g('f_total') - (g('f_entrada') + g('f_parcela1') + g('f_parcela2') + g('f_parcela3'));
+const n = parseInt(document.getElementById('pr_qtd').value) || 0;
+const d1 = document.getElementById('pr_primeiro').value;
+if (saldo <= 0.01) return showToast('Não há saldo a receber. Confira o valor Final.', 'error');
+if (n < 1) return showToast('Informe o nº de parcelas!', 'error');
+if (!d1) return showToast('Informe o 1º vencimento!', 'error');
+if (parcelasReceberTemp.length && !confirm('Substituir as parcelas atuais? Os recebimentos marcados nelas serão desfeitos.')) return;
+const base = Math.floor(saldo / n * 100) / 100;
+parcelasReceberTemp = [];
+for (let i = 0; i < n; i++) {
+const v = i === n - 1 ? +(saldo - base * (n - 1)).toFixed(2) : base;
+parcelasReceberTemp.push({ id: generateID() + i, num: i + 1, valor: v, venc: addMesesISO(d1, i), recebido: false, data_receb: '' });
+}
+somarPagamentos();
+renderParcelasReceber();
+showToast(n + ' parcelas geradas!', 'success');
+}
+function renderParcelasReceber() {
+const c = document.getElementById('pr_container');
+if (!c) return;
+if (!parcelasReceberTemp.length) { c.innerHTML = '<div style="text-align:center;color:#666;font-size:12px;padding:8px">Sem parcelas. Informe e toque em GERAR.</div>'; return; }
+const n = parcelasReceberTemp.length, hj = hojeLocal();
+c.innerHTML = '<div class="pagamento-historico" style="max-height:280px">' + parcelasReceberTemp.map((p, i) => {
+const atras = !p.recebido && p.venc && p.venc < hj;
+return `<div class="pagamento-row" style="gap:6px;${p.recebido ? 'opacity:.6' : ''}">
+<div class="todo-circle ${p.recebido ? 'done' : ''}" style="cursor:pointer;margin-right:2px" onclick="togglePagoParcelaReceber(${i})">${p.recebido ? '<i class="fas fa-check"></i>' : ''}</div>
+<span style="font-size:11px;color:${atras ? 'var(--red)' : '#888'};min-width:32px">${p.num}/${n}</span>
+<input type="date" value="${p.venc}" onchange="editarParcelaReceber(${i},'venc',this.value)" style="margin:0;padding:6px;font-size:12px;width:135px;${atras ? 'border-color:var(--red)' : ''}">
+<input type="number" step="0.01" value="${p.valor}" onchange="editarParcelaReceber(${i},'valor',this.value)" style="margin:0;padding:6px;font-size:12px;width:90px">
+<i class="fas fa-trash" style="color:var(--red);cursor:pointer;padding:6px" onclick="removerParcelaReceber(${i})"></i>
+</div>${atras ? '<div style="font-size:10px;color:var(--red);margin:-4px 0 6px 40px">⚠️ Atrasada</div>' : ''}${p.recebido && p.data_receb ? '<div style="font-size:10px;color:var(--green);margin:-4px 0 6px 40px">Recebida em ' + formatarDataBR(p.data_receb) + '</div>' : ''}`;
+}).join('') + '</div><div style="font-size:11px;margin-top:6px;color:#888">Toque no círculo para marcar como recebida (entra no "Já Recebido" na data de hoje).</div>';
+}
+function togglePagoParcelaReceber(i) {
+const p = parcelasReceberTemp[i];
+p.recebido = !p.recebido;
+p.data_receb = p.recebido ? hojeLocal() : '';
+somarPagamentos();
+renderParcelasReceber();
+}
+function editarParcelaReceber(i, campo, val) {
+const p = parcelasReceberTemp[i];
+if (campo === 'valor') p.valor = parseFloat(val) || 0; else p.venc = val;
+somarPagamentos();
+renderParcelasReceber();
+}
+function removerParcelaReceber(i) {
+parcelasReceberTemp.splice(i, 1);
+parcelasReceberTemp.forEach((x, k) => x.num = k + 1);
+somarPagamentos();
+renderParcelasReceber();
 }
 // ============ FIREBASE CONFIG ============
 const firebaseConfig = {
@@ -1769,6 +1837,7 @@ if (p.pago_entrada > 0) dPg += `<br>• Entr: R$ ${formatMoeda(p.pago_entrada)} 
 if (p.pago_parcela1 > 0) dPg += `<br>• P1: R$ ${formatMoeda(p.pago_parcela1)} (${formatarDataBR(p.data_parcela1) || '-'})`;
 if (p.pago_parcela2 > 0) dPg += `<br>• P2: R$ ${formatMoeda(p.pago_parcela2)} (${formatarDataBR(p.data_parcela2) || '-'})`;
 if (p.pago_parcela3 > 0) dPg += `<br>• P3: R$ ${formatMoeda(p.pago_parcela3)} (${formatarDataBR(p.data_parcela3) || '-'})`;
+(p.parcelas_receber || []).forEach(x => { dPg += `<br>• Parc ${x.num}: R$ ${formatMoeda(x.valor)} (Venc: ${formatarDataBR(x.venc)}) ${x.recebido ? '✅' : '⏳'}`; });
 if (dPg !== '') iS += `<div style="font-size:10px;color:#aaa;margin-top:5px;padding:5px;background:rgba(0,0,0,.2);border-radius:4px"><b>Pagamentos:</b>${dPg}</div>`;
 let fotosHtml = '';
 if (p.fotos && p.fotos.length > 0) {
@@ -1868,10 +1937,15 @@ function atualizarAlertasHome() {
   }));
   const atras = (dadosPedidos || []).filter(p => p.tipo === 'compromisso' && p.status !== 'concluido' && p.data && p.data < hj).length;
   const caixa = (cor, txt) => `<div style="background:${cor}15;border:1px solid ${cor};border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;font-weight:bold;color:${cor}">${txt}</div>`;
+  let rv = 0, rvV = 0, rp = 0, rpV = 0, rmV = 0;
+  (dadosPedidos || []).forEach(p => { if (p.tipo !== 'servico') return; (p.parcelas_receber || []).forEach(x => { if (x.recebido || !x.venc) return; const v = parseFloat(x.valor) || 0; if (x.venc < hj) { rv++; rvV += v; } else if (x.venc <= l7) { rp++; rpV += v; } if (x.venc.slice(0, 7) === hj.slice(0, 7)) rmV += v; }); });
   const baixo = (dadosEstoque || []).filter(e => (e.minimo || 0) > 0 && (parseInt(e.quantidade) || 0) <= e.minimo).length;
   const abertos = (dadosPedidos || []).filter(p => p.tipo === 'servico' && p.status !== 'concluido').length;
   let h = '';
   if (baixo) h += caixa('#ff9f0a', `📦 ${baixo} item(ns) com estoque baixo`);
+  if (rv) h += caixa('#ff453a', `💸 ${rv} parcela(s) a receber ATRASADA(S): R$ ${formatMoeda(rvV)}`);
+  if (rp) h += caixa('#30d158', `💰 ${rp} parcela(s) a receber nos próximos 7 dias: R$ ${formatMoeda(rpV)}`);
+  if (rmV > 0) h += caixa('#5ac8fa', `📆 Ainda a receber neste mês: R$ ${formatMoeda(rmV)}`);
   if (abertos) h += caixa('#0a84ff', `🛠️ ${abertos} pedido(s) em aberto`);
   if (venc) h += caixa('#ff453a', `⚠️ ${venc} parcela(s) vencida(s): R$ ${formatMoeda(vV)}`);
   if (prox) h += caixa('#ff9f0a', `⏰ ${prox} parcela(s) vencem em 7 dias: R$ ${formatMoeda(vP)}`);
@@ -2522,10 +2596,7 @@ if (!val || val <= 0) return;
 let d = dt || dataPedido;
 if (d.split('-')[1] === mA && d.split('-')[0] === yA) { totalRecebidoMes += val; }
 };
-checkPgto(p.pago_entrada, p.data_entrada);
-checkPgto(p.pago_parcela1, p.data_parcela1);
-checkPgto(p.pago_parcela2, p.data_parcela2);
-checkPgto(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => checkPgto(r.valor, r.data));
 });
 let pagosAPagarMes = 0;
 dadosAPagar.forEach(a => (a.pagamentos || []).forEach(p => {
@@ -2551,10 +2622,7 @@ const addDia = (v, dt) => {
 let dFull = dt || p.data;
 if (v > 0 && dFull.split('-')[1] === mA && dFull.split('-')[0] === yA) { diasComMovimento.add(dFull.split('-')[2]); }
 };
-addDia(p.pago_entrada, p.data_entrada);
-addDia(p.pago_parcela1, p.data_parcela1);
-addDia(p.pago_parcela2, p.data_parcela2);
-addDia(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => addDia(r.valor, r.data));
 });
 let d = [...diasComMovimento].sort();
 if (d.length === 0) { let dA = hojeLocal().split('-')[2]; d = ['01', dA]; }
@@ -2567,10 +2635,7 @@ const ck = (v, dt) => {
 let dFull = dt || p.data;
 if (v > 0 && dFull.split('-')[1] === mA && dFull.split('-')[0] === yA && dFull.split('-')[2] === di) somaDia += v;
 };
-ck(p.pago_entrada, p.data_entrada);
-ck(p.pago_parcela1, p.data_parcela1);
-ck(p.pago_parcela2, p.data_parcela2);
-ck(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => ck(r.valor, r.data));
 });
 return somaDia;
 });
@@ -2635,7 +2700,7 @@ let e = parseFloat(document.getElementById('f_entrada').value) || 0;
 let p1 = parseFloat(document.getElementById('f_parcela1').value) || 0;
 let p2 = parseFloat(document.getElementById('f_parcela2').value) || 0;
 let p3 = parseFloat(document.getElementById('f_parcela3').value) || 0;
-document.getElementById('f_pago').value = (e + p1 + p2 + p3).toFixed(2);
+document.getElementById('f_pago').value = (e + p1 + p2 + p3 + recebidoParcelasTemp()).toFixed(2);
 }
 function fecharModais() {
 document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
@@ -2772,6 +2837,8 @@ else document.getElementById('f_tipo').value = 'servico';
 ajustarCamposModal();
 itensNoPedido = [];
 fotosTempPedido = [];
+parcelasReceberTemp = [];
+renderParcelasReceber();
 renderizarItensPedido();
 renderizarFotosPedido();
 document.getElementById('modalPedido').style.display = 'flex';
@@ -2834,10 +2901,13 @@ let pag = parseFloat(document.getElementById('f_pago').value) || 0;
 let dif = tot - pag;
 if (dif > 0.01 && confirm("Há R$ " + formatMoeda(dif) + " em aberto. Lançar como PAGO hoje ao concluir?")) {
 let hj = hojeLocal();
+parcelasReceberTemp.forEach(x => { if (!x.recebido) { x.recebido = true; x.data_receb = hj; } });
+somarPagamentos();
+dif = tot - (parseFloat(document.getElementById('f_pago').value) || 0);
 let p1 = parseFloat(document.getElementById('f_parcela1').value) || 0;
 let p2 = parseFloat(document.getElementById('f_parcela2').value) || 0;
 let p3 = parseFloat(document.getElementById('f_parcela3').value) || 0;
-if (p1 === 0) { document.getElementById('f_parcela1').value = dif.toFixed(2); document.getElementById('f_parcela1_data').value = hj; }
+if (dif <= 0.01) { } else if (p1 === 0) { document.getElementById('f_parcela1').value = dif.toFixed(2); document.getElementById('f_parcela1_data').value = hj; }
 else if (p2 === 0) { document.getElementById('f_parcela2').value = dif.toFixed(2); document.getElementById('f_parcela2_data').value = hj; }
 else { document.getElementById('f_parcela3').value = (p3 + dif).toFixed(2); document.getElementById('f_parcela3_data').value = hj; }
 somarPagamentos();
@@ -2876,6 +2946,7 @@ cliente: document.getElementById('f_cliente').value,
 servico: document.getElementById('f_servico').value,
 itens_usados: itensNoPedido,
 fotos: [...fotosTempPedido],
+parcelas_receber: parcelasReceberTemp,
 total_base: parseFloat(document.getElementById('f_total_base').value) || 0,
 multiplicador: parseFloat(document.getElementById('f_multiplicador').value) || 1,
 total: parseFloat(document.getElementById('f_total').value) || 0,
@@ -2934,6 +3005,8 @@ ajustarCamposModal();
 if (p.status) document.getElementById('f_status').value = p.status;
 itensNoPedido = p.itens_usados || [];
 fotosTempPedido = p.fotos ? [...p.fotos] : [];
+parcelasReceberTemp = JSON.parse(JSON.stringify(p.parcelas_receber || []));
+renderParcelasReceber();
 renderizarItensPedido();
 renderizarFotosPedido();
 document.getElementById('btn_duplicar_pedido').style.display = 'block';
@@ -3067,6 +3140,7 @@ if (p.pago_entrada > 0) dPg += `• Entrada: R$ ${formatMoeda(p.pago_entrada)} (
 if (p.pago_parcela1 > 0) dPg += `• Parcela 1: R$ ${formatMoeda(p.pago_parcela1)} (Venc: ${formatarDataBR(p.data_parcela1) || '-'})<br>`;
 if (p.pago_parcela2 > 0) dPg += `• Parcela 2: R$ ${formatMoeda(p.pago_parcela2)} (Venc: ${formatarDataBR(p.data_parcela2) || '-'})<br>`;
 if (p.pago_parcela3 > 0) dPg += `• Parcela 3: R$ ${formatMoeda(p.pago_parcela3)} (Venc: ${formatarDataBR(p.data_parcela3) || '-'})<br>`;
+(p.parcelas_receber || []).forEach(x => { dPg += `• Parcela ${x.num}: R$ ${formatMoeda(x.valor)} (Venc: ${formatarDataBR(x.venc)})${x.recebido ? ' — RECEBIDA' : ''}<br>`; });
 if (dPg !== '') iP += `<br><br><strong>Desdobramento:</strong><br>${dPg}`;
 obsFooter = "";
 }
@@ -3118,6 +3192,7 @@ if (p.pago_entrada > 0) dPg += `   • Entrada: R$ ${formatMoeda(p.pago_entrada)
 if (p.pago_parcela1 > 0) dPg += `   • Parcela 1: R$ ${formatMoeda(p.pago_parcela1)} (${formatarDataBR(p.data_parcela1) || '-'})\n`;
 if (p.pago_parcela2 > 0) dPg += `   • Parcela 2: R$ ${formatMoeda(p.pago_parcela2)} (${formatarDataBR(p.data_parcela2) || '-'})\n`;
 if (p.pago_parcela3 > 0) dPg += `   • Parcela 3: R$ ${formatMoeda(p.pago_parcela3)} (${formatarDataBR(p.data_parcela3) || '-'})\n`;
+(p.parcelas_receber || []).forEach(x => { dPg += `   • Parcela ${x.num}: R$ ${formatMoeda(x.valor)} (Venc: ${formatarDataBR(x.venc)})${x.recebido ? ' ✅ recebida' : ''}\n`; });
 if (dPg !== '') txt += `\n*Desdobramento:*\n${dPg}`;
 if (vD > 0) {
 txt += `*Resta Pagar:* R$ ${formatMoeda(vD)}\n`;
@@ -3725,10 +3800,7 @@ const ckPg = (v, dt) => {
 let df = dt || d;
 if (v > 0 && df.split('-')[1] === mA && df.split('-')[0] === yA) { totalRecebidoMes += v; teveMovimento = true; }
 };
-ckPg(p.pago_entrada, p.data_entrada);
-ckPg(p.pago_parcela1, p.data_parcela1);
-ckPg(p.pago_parcela2, p.data_parcela2);
-ckPg(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => ckPg(r.valor, r.data));
 if (teveMovimento) pF.push(p);
 });
 } else {
@@ -3743,10 +3815,7 @@ const ckPgA = (v, dt) => {
 let df = dt || d;
 if (v > 0 && df.split('-')[0] === yA) { totalRecebidoMes += v; teveMovimento = true; }
 };
-ckPgA(p.pago_entrada, p.data_entrada);
-ckPgA(p.pago_parcela1, p.data_parcela1);
-ckPgA(p.pago_parcela2, p.data_parcela2);
-ckPgA(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => ckPgA(r.valor, r.data));
 if (teveMovimento) pF.push(p);
 });
 }
