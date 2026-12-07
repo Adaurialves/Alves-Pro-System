@@ -187,6 +187,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div class="menu-item" onclick="mudarTela('tela_lembretes')"><i class="fas fa-bell" style="color:var(--orange)"></i>Lembretes</div>
 <div class="menu-item" onclick="mudarTela('tela_corte')"><i class="fas fa-border-all" style="color:var(--light-gray)"></i>Plano Corte</div>
 <div class="menu-item" style="border-color:var(--cyan); background:rgba(90,200,250,0.1);" onclick="mudarTela('tela_venda_m2')"><i class="fas fa-ruler-combined" style="color:var(--cyan)"></i>Venda por M²</div>
+<div class="menu-item" onclick="mudarTela('tela_clientes')"><i class="fas fa-address-book" style="color:var(--teal)"></i>Clientes</div>
 <div class="menu-item" onclick="mudarTela('tela_config')"><i class="fas fa-cog" style="color:#aaa"></i>Ajustes</div>
 </div>
 <div id="barra_busca" class="busca-container">
@@ -262,6 +263,10 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="listaEstoque"></div>
 </div>
 <div id="tela_servicos" class="tela"><div id="listaServicosCatalogo"></div></div>
+<div id="tela_clientes" class="tela">
+<button class="btn-outline" style="color:var(--teal);border-color:var(--teal)" onclick="importarClientesDosPedidos()"><i class="fas fa-file-import"></i> IMPORTAR CLIENTES DOS PEDIDOS</button>
+<div id="listaClientes"></div>
+</div>
 <div id="tela_gastos" class="tela">
 <div class="estoque-summary" style="grid-template-columns:1fr 1fr;">
 <div class="estoque-box" style="border-color:rgba(255,69,58,0.3);"><span><i class="fas fa-calendar-alt"></i> Gastos deste mês</span><strong id="g_resumo_mes" style="color:var(--red);">R$ 0,00</strong></div>
@@ -515,7 +520,7 @@ body{background:#fff !important;margin:0;padding:0}
 <!-- MODAIS -->
 <div id="modalPedido" class="modal"><div class="modal-content">
 <input type="hidden" id="f_id">
-<label>Cliente</label><input type="text" id="f_cliente" list="lista_clientes" autocomplete="off">
+<label>Cliente</label><input type="text" id="f_cliente" list="lista_clientes" autocomplete="off" onchange="aoEscolherCliente('f')">
 <label id="label_servico">Serviço Principal</label>
 <textarea id="f_servico" rows="4" placeholder="Descreva o serviço ou orçamento principal..."></textarea>
 <div style="display:flex;gap:10px">
@@ -611,7 +616,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="modalAgenda" class="modal"><div class="modal-content" style="border-color:var(--purple)">
 <h3 style="color:var(--purple);margin-top:0"><i class="fas fa-calendar-alt"></i> Compromisso / Agenda</h3>
 <input type="hidden" id="a_id">
-<label>Cliente / Título</label><input type="text" id="a_cliente" list="lista_clientes" autocomplete="off">
+<label>Cliente / Título</label><input type="text" id="a_cliente" list="lista_clientes" autocomplete="off" onchange="aoEscolherCliente('a')">
 <label>Descrição / Assunto</label><textarea id="a_servico" rows="3"></textarea>
 <div style="display:flex;gap:10px">
 <div style="flex:1"><label>Data</label><input type="date" id="a_data"></div>
@@ -920,6 +925,18 @@ body{background:#fff !important;margin:0;padding:0}
 <button onclick="confirmarEditarItem()" style="width:100%;padding:15px;background:var(--blue);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer">SALVAR ITEM</button>
 <button onclick="document.getElementById('modalEditarItem').style.display='none'" style="width:100%;background:none;border:none;color:#888;margin-top:10px;cursor:pointer">Cancelar</button>
 </div></div>
+<div id="modalClientes" class="modal"><div class="modal-content" style="border-color:var(--teal)">
+<h3 style="color:var(--teal);margin-top:0"><i class="fas fa-address-book"></i> Cliente</h3>
+<input type="hidden" id="cl_id">
+<label>Nome</label><input type="text" id="cl_nome">
+<label>Telefone / WhatsApp (com DDD)</label><input type="tel" id="cl_tel" placeholder="(12) 91234-5678">
+<label>Endereço</label><input type="text" id="cl_end">
+<div style="display:flex;gap:10px"><div style="flex:1"><label>Nº</label><input type="text" id="cl_num"></div><div style="flex:2"><label>Comp.</label><input type="text" id="cl_comp"></div></div>
+<label>Cidade</label><input type="text" id="cl_cidade">
+<label>Observações</label><textarea id="cl_obs" rows="2"></textarea>
+<button onclick="salvarCliente()" style="width:100%;padding:15px;background:var(--teal);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer">SALVAR CLIENTE</button>
+<button onclick="fecharModais()" style="width:100%;background:none;border:none;color:#888;margin-top:10px;cursor:pointer">Cancelar</button>
+</div></div>
 <datalist id="lista_clientes"></datalist>
 <div id="foto_viewer" class="foto-viewer">
 <button class="foto-viewer-close" onclick="fecharVisualizadorFoto()"><i class="fas fa-times"></i></button>
@@ -1009,7 +1026,7 @@ Promise.resolve(saveDB()).finally(() => { migrandoFotos = false; });
 });
 }
 // ============ SALVAMENTO POR COLEÇÃO ============
-const COLS = ['servicos', 'estoque', 'catalogo_servicos', 'gastos', 'orcamentos', 'compras', 'planos_corte', 'pendencias', 'lembretes', 'a_pagar', 'config'];
+const COLS = ['servicos', 'estoque', 'catalogo_servicos', 'gastos', 'orcamentos', 'compras', 'planos_corte', 'pendencias', 'lembretes', 'a_pagar', 'clientes', 'config'];
 let snapCol = {};
 function snapDe(o) { const l = leanDe(o || {}); const r = {}; COLS.forEach(c => { r[c] = JSON.stringify(l[c] === undefined ? null : l[c]); }); return r; }
 function mesclarDB(cloud, local) {
@@ -1094,6 +1111,106 @@ parcelasReceberTemp.forEach((x, k) => x.num = k + 1);
 somarPagamentos();
 renderParcelasReceber();
 }
+// ============ CLIENTES ============
+const normNome = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function limparTel(t) { const d = String(t || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('55') && d.length >= 12) return d; if (d.length === 10 || d.length === 11) return '55' + d; return d; }
+function urlWhats(tel, txt) { return 'https://wa.me/' + limparTel(tel) + '?text=' + encodeURIComponent(txt || ''); }
+function acharCliente(nome, id) {
+const l = DB.clientes || [];
+if (id) { const c = l.find(x => x.id == id); if (c) return c; }
+const n = normNome(nome);
+return n ? l.find(x => normNome(x.nome) === n) : null;
+}
+function telefoneClientePedido(p) { const c = acharCliente(p.cliente, p.cliente_id); return c ? c.telefone : ''; }
+function garantirCliente(nome, end, num, comp, cidade) {
+nome = String(nome || '').trim();
+if (!nome) return '';
+garantirArraysDB();
+let c = acharCliente(nome);
+if (!c) { c = { id: generateID(), nome, telefone: '', endereco: end || '', numero: num || '', complemento: comp || '', cidade: cidade || '', obs: '' }; DB.clientes.push(c); }
+else { if (!c.endereco && end) c.endereco = end; if (!c.numero && num) c.numero = num; if (!c.complemento && comp) c.complemento = comp; if (!c.cidade && cidade) c.cidade = cidade; }
+return c.id;
+}
+function aoEscolherCliente(pref) {
+const c = acharCliente(document.getElementById(pref + '_cliente').value);
+if (!c) return;
+[['endereco', 'endereco'], ['numero', 'numero'], ['complemento', 'complemento'], ['cidade', 'cidade']].forEach(a => {
+const el = document.getElementById(pref + '_' + a[0]);
+if (el && !el.value && c[a[1]]) el.value = c[a[1]];
+});
+}
+function estatisticasCliente(c) {
+let n = 0, total = 0, pago = 0;
+(DB.servicos || []).forEach(p => { if (p.tipo !== 'servico') return; if ((p.cliente_id && p.cliente_id == c.id) || normNome(p.cliente) === normNome(c.nome)) { n++; total += p.total || 0; pago += p.pago || 0; } });
+return { n, total, deve: Math.max(0, total - pago) };
+}
+function renderizarListaClientes(t) {
+const el = document.getElementById('listaClientes');
+if (!el) return;
+const lista = (DB.clientes || []).filter(c => ((c.nome || '') + ' ' + (c.telefone || '') + ' ' + (c.cidade || '')).toLowerCase().includes(t || '')).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+if (!lista.length) { el.innerHTML = '<div class="lista-vazia"><i class="fas fa-address-book"></i>Nenhum cliente.<br>Toque no <b>+</b> ou use IMPORTAR.</div>'; return; }
+el.innerHTML = lista.map(c => {
+const st = estatisticasCliente(c);
+const tel = limparTel(c.telefone);
+const end = [c.endereco, c.numero, c.complemento, c.cidade].filter(Boolean).join(', ');
+return `<div class="item-card" style="border-left-color:var(--teal)">
+<div class="card-header"><h4 onclick="editarCliente(${c.id})">${esc(c.nome)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('clientes', ${c.id})"></i></div>
+<div style="font-size:13px;color:#ddd">${c.telefone ? '<i class="fas fa-phone" style="color:var(--teal)"></i> ' + esc(c.telefone) : '<span style="color:#666">Sem telefone</span>'}</div>
+${end ? '<div style="font-size:11px;color:#888;margin-top:3px"><i class="fas fa-map-pin"></i> ' + esc(end) + '</div>' : ''}
+${c.obs ? '<div style="font-size:11px;color:#aaa;margin-top:3px"><i class="fas fa-sticky-note" style="color:var(--gold)"></i> ' + esc(c.obs) + '</div>' : ''}
+<div class="financeiro-grid"><div class="fin-box"><span>Pedidos</span><strong>${st.n}</strong></div><div class="fin-box"><span>Total vendido</span><strong style="color:var(--green)">R$ ${formatMoeda(st.total)}</strong></div><div class="fin-box"><span>Deve</span><strong style="color:${st.deve > 0 ? 'var(--red)' : 'var(--green)'}">R$ ${formatMoeda(st.deve)}</strong></div></div>
+<div style="display:flex;gap:8px;margin-top:10px">
+${tel ? `<button class="btn-outline" style="color:#25D366;border-color:#25D366;margin:0;padding:8px;font-size:11px" onclick="window.open(urlWhats('${tel}',''),'_blank')"><i class="fab fa-whatsapp"></i> WHATSAPP</button><a href="tel:+${tel}" class="btn-outline" style="color:var(--blue);border-color:var(--blue);margin:0;padding:8px;font-size:11px;text-decoration:none;box-sizing:border-box"><i class="fas fa-phone"></i> LIGAR</a>` : ''}
+<button class="btn-outline" style="color:var(--gold);border-color:var(--gold);margin:0;padding:8px;font-size:11px" onclick="verPedidosCliente(${c.id})"><i class="fas fa-list"></i> PEDIDOS</button>
+</div></div>`;
+}).join('');
+}
+function verPedidosCliente(id) {
+const c = (DB.clientes || []).find(x => x.id == id);
+if (!c) return;
+document.getElementById('input_busca').value = c.nome;
+mudarTela('tela_pedidos');
+}
+function editarCliente(id) {
+const c = (DB.clientes || []).find(x => x.id == id);
+if (!c) return showToast('Cliente não encontrado!', 'error');
+document.getElementById('cl_id').value = c.id;
+document.getElementById('cl_nome').value = c.nome || '';
+document.getElementById('cl_tel').value = c.telefone || '';
+document.getElementById('cl_end').value = c.endereco || '';
+document.getElementById('cl_num').value = c.numero || '';
+document.getElementById('cl_comp').value = c.complemento || '';
+document.getElementById('cl_cidade').value = c.cidade || '';
+document.getElementById('cl_obs').value = c.obs || '';
+document.getElementById('modalClientes').style.display = 'flex';
+}
+function salvarCliente() {
+garantirArraysDB();
+const nome = document.getElementById('cl_nome').value.trim();
+if (!nome) return showToast('Digite o nome do cliente!', 'error');
+const id = document.getElementById('cl_id').value;
+const dup = DB.clientes.find(x => normNome(x.nome) === normNome(nome) && x.id != id);
+if (dup) return showToast('Já existe um cliente com esse nome!', 'error');
+const o = { id: id || generateID(), nome, telefone: document.getElementById('cl_tel').value.trim(), endereco: document.getElementById('cl_end').value.trim(), numero: document.getElementById('cl_num').value.trim(), complemento: document.getElementById('cl_comp').value.trim(), cidade: document.getElementById('cl_cidade').value.trim(), obs: document.getElementById('cl_obs').value.trim() };
+if (id) {
+const i = DB.clientes.findIndex(x => x.id == id);
+if (i > -1) DB.clientes[i] = o;
+DB.servicos.forEach(p => { if (p.cliente_id == id) p.cliente = nome; });
+} else DB.clientes.push(o);
+saveDB().then(() => { fecharModais(); renderizarTudo(); showToast('Cliente salvo!', 'success'); }).catch(e => showToast('Erro: ' + e.message, 'error'));
+}
+function importarClientesDosPedidos() {
+garantirArraysDB();
+let novos = 0;
+[...DB.servicos].sort((a, b) => (b.id || 0) - (a.id || 0)).forEach(p => {
+const n = (p.cliente || '').trim();
+if (!n || acharCliente(n)) return;
+DB.clientes.push({ id: generateID() + novos, nome: n, telefone: '', endereco: p.endereco || '', numero: p.numero || '', complemento: p.complemento || '', cidade: p.cidade || '', obs: '' });
+novos++;
+});
+if (!novos) return showToast('Todos os clientes dos pedidos já estão cadastrados.', 'info');
+saveDB().then(() => { renderizarTudo(); showToast(novos + ' cliente(s) importado(s)! Agora adicione os telefones.', 'success'); });
+}
 // ============ FIREBASE CONFIG ============
 const firebaseConfig = {
 apiKey: "AIzaSyB1c4Mir1IEc5DyIHUncWUzoNk7ocYXAcg",
@@ -1110,7 +1227,7 @@ const database = firebase.database();
 let DB = {
 servicos: [], estoque: [], catalogo_servicos: [], gastos: [],
 orcamentos: [], compras: [], planos_corte: [], pendencias: [],
-lembretes: [], a_pagar: [], config: {}
+lembretes: [], a_pagar: [], clientes: [], config: {}
 };
 let _bt;
 function buscarComDelay() { clearTimeout(_bt); _bt = setTimeout(renderizarTudo, 250); }
@@ -1301,6 +1418,7 @@ DB.planos_corte = DB.planos_corte || [];
 DB.pendencias = DB.pendencias || [];
 DB.lembretes = DB.lembretes || [];
 DB.a_pagar = DB.a_pagar || [];
+DB.clientes = DB.clientes || [];
 DB.config = DB.config || {};
 }
 function saveDB() {
@@ -1451,7 +1569,7 @@ if (_eiCb) _eiCb();
 function atualizarListaClientes() {
 const dl = document.getElementById('lista_clientes');
 if (!dl) return;
-const nomes = [...new Set((DB.servicos || []).map(p => (p.cliente || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const nomes = [...new Set((DB.servicos || []).map(p => (p.cliente || '').trim()).concat((DB.clientes || []).map(c => (c.nome || '').trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 dl.innerHTML = nomes.map(n => '<option value="' + esc(n) + '">').join('');
 }
 function exportarCSV(tipo) {
@@ -1877,6 +1995,7 @@ if (dE) dE.innerHTML += `<div class="item-card" style="border-left-color:var(--o
 }
 });
 renderizarListaGastos(t);
+renderizarListaClientes(t);
 dadosCatalogo.forEach(c => {
 if ((c.nome || '').toLowerCase().includes(t)) {
 if (dC) dC.innerHTML += `<div class="item-card" style="border-left-color:var(--cyan)"><div class="card-header"><h4 onclick="editarServicoCatalogo(${c.id})">${esc(c.nome)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('catalogo_servicos', ${c.id})"></i></div><div class="info-linha"><span>Preço Base Mão de Obra: <b style="color:var(--cyan)">R$ ${formatMoeda(c.preco)}</b></span></div></div>`;
@@ -2812,6 +2931,9 @@ document.getElementById('g_ocr_chips').innerHTML = '';
 esconderStatusOCR();
 renderReciboGasto();
 document.getElementById('modalGastos').style.display = 'flex';
+} else if (telaAtiva === 'tela_clientes') {
+['cl_id', 'cl_nome', 'cl_tel', 'cl_end', 'cl_num', 'cl_comp', 'cl_cidade', 'cl_obs'].forEach(i => { document.getElementById(i).value = ''; });
+document.getElementById('modalClientes').style.display = 'flex';
 } else if (telaAtiva === 'tela_servicos') {
 document.getElementById('sc_id').value = "";
 document.querySelectorAll('#modalServicosCatalogo input').forEach(i => i.value = '');
@@ -2943,6 +3065,7 @@ if (prod) prod.quantidade = Math.max(0, (parseInt(prod.quantidade) || 0) - parse
 const o = {
 id: idAtual || generateID(),
 cliente: document.getElementById('f_cliente').value,
+cliente_id: garantirCliente(document.getElementById('f_cliente').value, document.getElementById('f_endereco').value, document.getElementById('f_numero').value, document.getElementById('f_complemento').value, document.getElementById('f_cidade').value),
 servico: document.getElementById('f_servico').value,
 itens_usados: itensNoPedido,
 fotos: [...fotosTempPedido],
@@ -3035,6 +3158,7 @@ let totalAgenda = itensNaAgenda.reduce((acc, i) => acc + (i.qtd * i.valor), 0);
 const o = {
 id: idAtual || generateID(),
 cliente: document.getElementById('a_cliente').value,
+cliente_id: garantirCliente(document.getElementById('a_cliente').value, document.getElementById('a_endereco').value, document.getElementById('a_numero').value, document.getElementById('a_complemento').value, document.getElementById('a_cidade').value),
 servico: document.getElementById('a_servico').value,
 itens_usados: itensNaAgenda,
 total: totalAgenda, total_base: totalAgenda, multiplicador: 1, pago: 0, pago_entrada: 0, data_entrada: '',
@@ -3205,7 +3329,7 @@ txt += `\n_Orçamento sujeito a validade e aprovação. Valores incluem material
 }
 if (p.fotos && p.fotos.length > 0) txt += `\n📸 *${p.fotos.length} foto(s) anexada(s) - envie em seguida*\n`;
 txt += `\nObrigado pela preferência!`;
-window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+window.open(urlWhats(telefoneClientePedido(p), txt), '_blank');
 }
 // ============ COMPRAS ============
 function adicionarItemCompraUI() {
