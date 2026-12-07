@@ -924,6 +924,84 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="area-impressao"></div>
 </div>
 <script>
+// ============ FOTOS EM BLOCOS SEPARADOS ============
+let FOTOS = {}, fotosPronto = false, idbFotos = null, migrandoFotos = false;
+let DIRTY = new Set(); try { DIRTY = new Set(JSON.parse(localStorage.getItem('alvesFotosDirty') || '[]')); } catch (e) { }
+function salvarDirty() { try { localStorage.setItem('alvesFotosDirty', JSON.stringify([...DIRTY])); } catch (e) { } }
+function idbAbrir() { return new Promise(res => { try { const r = indexedDB.open('alvesProFotos', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => { idbFotos = r.result; res(); }; r.onerror = () => res(); } catch (e) { res(); } }); }
+function idbPut(k, v) { if (!idbFotos) return; try { idbFotos.transaction('f', 'readwrite').objectStore('f').put(v, k); } catch (e) { } }
+function idbDel(k) { if (!idbFotos) return; try { idbFotos.transaction('f', 'readwrite').objectStore('f').delete(k); } catch (e) { } }
+function idbCarregarTudo() { return new Promise(res => { if (!idbFotos) return res(); try { const q = idbFotos.transaction('f').objectStore('f').openCursor(); q.onsuccess = e => { const c = e.target.result; if (c) { FOTOS[c.key] = c.value; c.continue(); } else res(); }; q.onerror = () => res(); } catch (e) { res(); } }); }
+const fotosPromessa = idbAbrir().then(idbCarregarTudo).then(() => { fotosPronto = true; });
+function hashFoto(s) { let h = s.length; for (let i = 0; i < s.length; i += 97) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + '_' + h; }
+function chavesFotos() {
+const m = {};
+(DB.servicos || []).forEach(p => { if (p.fotos && p.fotos.length) m['p_' + p.id] = JSON.stringify(p.fotos); });
+(DB.gastos || []).forEach(g => { if (g.recibo_foto) m['g_' + g.id] = g.recibo_foto; });
+return m;
+}
+function leanDB() {
+const c = Object.assign({}, DB);
+c.servicos = (DB.servicos || []).map(p => { if (!p.fotos) return p; const q = Object.assign({}, p); delete q.fotos; return q; });
+c.gastos = (DB.gastos || []).map(g => { if (!g.recibo_foto) return g; const q = Object.assign({}, g); delete q.recibo_foto; return q; });
+return c;
+}
+function anexarFotos() {
+(DB.servicos || []).forEach(p => { const v = FOTOS['p_' + p.id]; if (v && !(p.fotos && p.fotos.length)) { try { p.fotos = JSON.parse(v); } catch (e) { } } });
+(DB.gastos || []).forEach(g => { const v = FOTOS['g_' + g.id]; if (v && !g.recibo_foto) g.recibo_foto = v; });
+}
+function aplicarFotoRemota(k) {
+const id = k.slice(2), v = FOTOS[k];
+if (k.charAt(0) === 'p') { const p = (DB.servicos || []).find(x => String(x.id) === id); if (p) { try { p.fotos = v ? JSON.parse(v) : []; } catch (e) { } } }
+else { const g = (DB.gastos || []).find(x => String(x.id) === id); if (g) g.recibo_foto = v || ''; }
+}
+function enviarFoto(k) {
+const v = FOTOS[k];
+if (v == null || !isOnline) return;
+database.ref('alvesFotos/' + k).set(v).then(() => database.ref('alvesFotosIdx/' + k).set(hashFoto(v))).then(() => { DIRTY.delete(k); salvarDirty(); }).catch(e => console.warn('Foto não enviada:', e));
+}
+function apagarFotoLocalENuvem(k) {
+delete FOTOS[k]; idbDel(k); DIRTY.delete(k); salvarDirty();
+if (isOnline) { database.ref('alvesFotos/' + k).remove(); database.ref('alvesFotosIdx/' + k).remove(); }
+}
+function sincronizarFotos() {
+if (!fotosPronto) return;
+try {
+const want = chavesFotos();
+Object.keys(want).forEach(k => { if (FOTOS[k] !== want[k]) { FOTOS[k] = want[k]; idbPut(k, want[k]); DIRTY.add(k); salvarDirty(); enviarFoto(k); } });
+Object.keys(FOTOS).forEach(k => { if (!(k in want) && k.charAt(1) === '_') apagarFotoLocalENuvem(k); });
+} catch (e) { console.warn('sincronizarFotos:', e); }
+}
+function iniciarFotosNuvem() {
+fotosPromessa.then(() => {
+anexarFotos();
+if (typeof renderizarTudo === 'function') renderizarTudo();
+database.ref('alvesFotosIdx').on('value', async snap => {
+const idx = snap.val() || {};
+let mudou = false;
+for (const k of Object.keys(idx)) {
+if (DIRTY.has(k)) { enviarFoto(k); continue; }
+const loc = FOTOS[k];
+if (loc != null && hashFoto(loc) === idx[k]) continue;
+try {
+const sv = await database.ref('alvesFotos/' + k).once('value');
+const v = sv.val();
+if (v != null) { FOTOS[k] = v; idbPut(k, v); aplicarFotoRemota(k); mudou = true; }
+} catch (e) { console.warn('Falha ao baixar foto', k, e); }
+}
+DIRTY.forEach(k => { if (!(k in idx)) enviarFoto(k); });
+Object.keys(FOTOS).forEach(k => {
+if (k.charAt(1) === '_' && !(k in idx) && !DIRTY.has(k)) { delete FOTOS[k]; idbDel(k); aplicarFotoRemota(k); mudou = true; }
+});
+if (mudou) renderizarTudo();
+const want = chavesFotos();
+if (isOnline && !migrandoFotos && Object.keys(want).some(k => FOTOS[k] !== want[k])) {
+migrandoFotos = true;
+Promise.resolve(saveDB()).finally(() => { migrandoFotos = false; });
+}
+});
+});
+}
 // ============ FIREBASE CONFIG ============
 const firebaseConfig = {
 apiKey: "AIzaSyB1c4Mir1IEc5DyIHUncWUzoNk7ocYXAcg",
@@ -1135,12 +1213,13 @@ DB.config = DB.config || {};
 }
 function saveDB() {
 DB.last_updated = Date.now();
-try { localStorage.setItem('alvesProDB', JSON.stringify(DB)); }
+sincronizarFotos();
+try { localStorage.setItem('alvesProDB', JSON.stringify(leanDB())); }
 catch (e) { showToast('Memória local cheia (muitas fotos?)', 'error'); }
 if (!isOnline) return Promise.resolve();
 isSyncing = true;
 updateSyncIndicator('saving', 'Salvando...');
-const envio = Promise.resolve().then(() => database.ref('alvesProDB').set(DB)).then(() => 'ok');
+const envio = Promise.resolve().then(() => database.ref('alvesProDB').set(leanDB())).then(() => 'ok');
 const limite = new Promise(r => setTimeout(() => r('timeout'), 8000));
 return Promise.race([envio, limite]).then(r => {
 if (r === 'ok') updateSyncIndicator('synced', 'Salvo');
@@ -1154,6 +1233,7 @@ showToast('Erro ao enviar: ' + e.message, 'error');
 function initDB() {
 if (dbIniciado) return;
 dbIniciado = true;
+iniciarFotosNuvem();
 let primeiraCarga = true;
 const l = localStorage.getItem('alvesProDB');
 let localDB = l ? JSON.parse(l) : null;
@@ -1165,7 +1245,7 @@ const cT = cloudDB.last_updated || 0;
 const lT = localDB.last_updated || 0;
 if (cT > lT) {
 DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(DB));
+localStorage.setItem('alvesProDB', JSON.stringify(leanDB()));
 if (!isInitialLoad) {
 updateSyncIndicator('synced', 'Atualizado');
 carregarDados();
@@ -1188,7 +1268,7 @@ DB = cloudDB;
 }
 } else if (cloudDB) {
 DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(DB));
+localStorage.setItem('alvesProDB', JSON.stringify(leanDB()));
 } else if (localDB) {
 DB = localDB;
 if (isOnline) {
@@ -1238,7 +1318,7 @@ carregarDados();
 }).catch(e => { isSyncing = false; updateSyncIndicator('error', 'Erro'); });
 } else {
 DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(DB));
+localStorage.setItem('alvesProDB', JSON.stringify(leanDB()));
 updateSyncIndicator('synced', 'Atualizado!');
 carregarDados();
 }
@@ -1264,6 +1344,7 @@ function limparBancoDados() {
 const resp = prompt("Digite APAGAR para confirmar a exclusão TOTAL da nuvem:");
 if (resp === "APAGAR") {
 exportarBackup();
+database.ref('alvesFotos').remove(); database.ref('alvesFotosIdx').remove();
 database.ref('alvesProDB').remove().then(() => {
 localStorage.removeItem('alvesProDB');
 location.reload();
@@ -1509,6 +1590,7 @@ showToast("Configurações salvas!", "success");
 }
 // ============ CARREGAR DADOS ============
 function carregarDados() {
+anexarFotos();
 dadosPedidos = [...(DB.servicos || [])].sort((a, b) => b.id - a.id);
 dadosEstoque = [...(DB.estoque || [])].sort((a, b) => (a.item || '').localeCompare(b.item || ''));
 dadosGastos = [...(DB.gastos || [])].sort((a, b) => b.id - a.id);
