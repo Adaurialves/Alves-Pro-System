@@ -515,7 +515,7 @@ body{background:#fff !important;margin:0;padding:0}
 <!-- MODAIS -->
 <div id="modalPedido" class="modal"><div class="modal-content">
 <input type="hidden" id="f_id">
-<label>Cliente</label><input type="text" id="f_cliente">
+<label>Cliente</label><input type="text" id="f_cliente" list="lista_clientes" autocomplete="off">
 <label id="label_servico">Serviço Principal</label>
 <textarea id="f_servico" rows="4" placeholder="Descreva o serviço ou orçamento principal..."></textarea>
 <div style="display:flex;gap:10px">
@@ -606,7 +606,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="modalAgenda" class="modal"><div class="modal-content" style="border-color:var(--purple)">
 <h3 style="color:var(--purple);margin-top:0"><i class="fas fa-calendar-alt"></i> Compromisso / Agenda</h3>
 <input type="hidden" id="a_id">
-<label>Cliente / Título</label><input type="text" id="a_cliente">
+<label>Cliente / Título</label><input type="text" id="a_cliente" list="lista_clientes" autocomplete="off">
 <label>Descrição / Assunto</label><textarea id="a_servico" rows="3"></textarea>
 <div style="display:flex;gap:10px">
 <div style="flex:1"><label>Data</label><input type="date" id="a_data"></div>
@@ -781,7 +781,7 @@ body{background:#fff !important;margin:0;padding:0}
 </div></div>
 <div id="modalCompras" class="modal"><div class="modal-content">
 <input type="hidden" id="c_id">
-<label>Cliente/Referência</label><input type="text" id="c_cliente" placeholder="Ex: Projeto Cozinha">
+<label>Cliente/Referência</label><input type="text" id="c_cliente" list="lista_clientes" autocomplete="off" placeholder="Ex: Projeto Cozinha">
 <div style="display:flex;gap:10px">
 <div style="flex:1"><label>Data</label><input type="date" id="c_data"></div>
 <div style="flex:1"><label>Status</label>
@@ -908,6 +908,14 @@ body{background:#fff !important;margin:0;padding:0}
 </div>
 <button onclick="salvarDesenhoAssinatura()" style="width:100%;padding:15px;background:var(--green);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer"><i class="fas fa-check"></i> USAR ESTA ASSINATURA</button>
 </div></div>
+<div id="modalEditarItem" class="modal"><div class="modal-content" style="border-color:var(--blue)">
+<h3 style="color:var(--blue);margin-top:0"><i class="fas fa-edit"></i> Editar item</h3>
+<div id="ei_box_nome"><label>Nome</label><input type="text" id="ei_nome"></div>
+<div style="display:flex;gap:10px"><div style="flex:1"><label>Quantidade</label><input type="number" id="ei_qtd" min="1"></div><div style="flex:1"><label>Valor Un. (R$)</label><input type="number" id="ei_valor" step="0.01"></div></div>
+<button onclick="confirmarEditarItem()" style="width:100%;padding:15px;background:var(--blue);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer">SALVAR ITEM</button>
+<button onclick="document.getElementById('modalEditarItem').style.display='none'" style="width:100%;background:none;border:none;color:#888;margin-top:10px;cursor:pointer">Cancelar</button>
+</div></div>
+<datalist id="lista_clientes"></datalist>
 <div id="foto_viewer" class="foto-viewer">
 <button class="foto-viewer-close" onclick="fecharVisualizadorFoto()"><i class="fas fa-times"></i></button>
 <img id="foto_viewer_img" src="">
@@ -1263,6 +1271,33 @@ location.reload();
 } else if (resp !== null) {
 showToast("Cancelado. Digite exatamente APAGAR.", "error");
 }
+}
+let _eiItem = null, _eiCb = null;
+function abrirEditarItem(item, comNome, cb) {
+if (!item) return;
+_eiItem = item; _eiCb = cb;
+document.getElementById('ei_box_nome').style.display = comNome ? 'block' : 'none';
+document.getElementById('ei_nome').value = item.item || '';
+document.getElementById('ei_qtd').value = item.qtd;
+document.getElementById('ei_valor').value = item.valor;
+document.getElementById('modalEditarItem').style.display = 'flex';
+}
+function confirmarEditarItem() {
+if (!_eiItem) return;
+if (document.getElementById('ei_box_nome').style.display !== 'none') {
+const n = document.getElementById('ei_nome').value.trim();
+if (n) _eiItem.item = n;
+}
+_eiItem.qtd = Math.max(1, parseInt(document.getElementById('ei_qtd').value) || 1);
+_eiItem.valor = parseFloat(document.getElementById('ei_valor').value) || 0;
+document.getElementById('modalEditarItem').style.display = 'none';
+if (_eiCb) _eiCb();
+}
+function atualizarListaClientes() {
+const dl = document.getElementById('lista_clientes');
+if (!dl) return;
+const nomes = [...new Set((DB.servicos || []).map(p => (p.cliente || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+dl.innerHTML = nomes.map(n => '<option value="' + esc(n) + '">').join('');
 }
 function exportarCSV(tipo) {
 const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
@@ -1754,6 +1789,7 @@ function atualizarAlertasHome() {
   if (prox) h += caixa('#ff9f0a', `⏰ ${prox} parcela(s) vencem em 7 dias: R$ ${formatMoeda(vP)}`);
   if (atras) h += caixa('#af52de', `📅 ${atras} compromisso(s) atrasado(s) na Agenda`);
   el.innerHTML = h;
+  atualizarListaClientes();
 }
 atualizarAlertasHome();
 renderizarGrafico();
@@ -2878,16 +2914,7 @@ let ic = i.tipo_item === 'servico' ? '<i class="fas fa-tools" style="color:var(-
 return `<div class="item-selecionado"><span style="display:flex;align-items:center">${ic}<div>${i.qtd}x ${esc(i.item)}<br><b style="color:var(--green)">R$ ${formatMoeda(i.qtd * i.valor)}</b></div></span><div style="display:flex; gap:15px;"><i class="fas fa-edit" style="color:var(--blue);cursor:pointer" onclick="editarItemAgenda(${idx})"></i><i class="fas fa-trash" style="color:var(--red);cursor:pointer" onclick="removerItemAgenda(${idx})"></i></div></div>`;
 }).join('');
 }
-function editarItemAgenda(idx) {
-let i = itensNaAgenda[idx];
-let novaQtd = prompt(`Editar Quantidade de "${i.item}":`, i.qtd);
-if (novaQtd === null) return;
-let novoValor = prompt(`Editar Valor Unitário de "${i.item}":`, i.valor);
-if (novoValor === null) return;
-i.qtd = parseInt(novaQtd) || 1;
-i.valor = parseFloat(novoValor) || 0;
-renderizarItensAgenda();
-}
+function editarItemAgenda(idx) { abrirEditarItem(itensNaAgenda[idx], false, renderizarItensAgenda); }
 function removerItemAgenda(idx) {
 itensNaAgenda.splice(idx, 1);
 renderizarItensAgenda();
@@ -3043,19 +3070,7 @@ document.getElementById('c_item_nome').value = "";
 document.getElementById('c_item_qtd').value = "1";
 document.getElementById('c_item_valor').value = "";
 }
-function editarItemCompraLista(idx) {
-let i = itensCompraAtual[idx];
-let n = prompt("Editar Nome do Item:", i.item);
-if (n === null) return;
-let q = prompt(`Editar Quantidade de "${n}":`, i.qtd);
-if (q === null) return;
-let v = prompt(`Editar Valor Unitário de "${n}":`, i.valor);
-if (v === null) return;
-i.item = n;
-i.qtd = parseInt(q) || 1;
-i.valor = parseFloat(v) || 0;
-renderizarItensCompra();
-}
+function editarItemCompraLista(idx) { abrirEditarItem(itensCompraAtual[idx], true, renderizarItensCompra); }
 function removerItemCompra(idx) {
 const i = itensCompraAtual[idx];
 if (i.id_referencia && !i.estoque_pendente) {
@@ -3540,17 +3555,7 @@ document.getElementById('f_total_base').value = tb.toFixed(2);
 const mult = parseFloat(document.getElementById('f_multiplicador').value) || 1;
 document.getElementById('f_total').value = (tb * mult).toFixed(2);
 }
-function editarItemVenda(idx) {
-let i = itensNoPedido[idx];
-let novaQtd = prompt(`Editar Quantidade de "${i.item}":`, i.qtd);
-if (novaQtd === null) return;
-let novoValor = prompt(`Editar Valor Unitário de "${i.item}":`, i.valor);
-if (novoValor === null) return;
-i.qtd = parseInt(novaQtd) || 1;
-i.valor = parseFloat(novoValor) || 0;
-renderizarItensPedido();
-recalcularTotal();
-}
+function editarItemVenda(idx) { abrirEditarItem(itensNoPedido[idx], false, () => { renderizarItensPedido(); recalcularTotal(); }); }
 function renderizarItensPedido() {
 document.getElementById('container_itens_venda').innerHTML = itensNoPedido.map((i, idx) => {
 let ic = i.tipo_item === 'servico' ? '<i class="fas fa-tools" style="color:var(--cyan);margin-right:5px"></i>'
