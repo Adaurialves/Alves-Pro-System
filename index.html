@@ -2559,7 +2559,7 @@ const h = w.scrollHeight;
 el.style.cssText = o;
 if (h > 1040) w.style.zoom = (1040 / h).toFixed(3);
 }
-function ajustarUmaPagina(aI);imprimirComNome('Recibo_' + (a.nome || 'conta'));() {
+function imprimirReciboAPagar() {
 const idA = document.getElementById('ap_id').value;
 if (!idA) return showToast("Salve o registro antes de imprimir!", "error");
 const a = DB.a_pagar.find(x => x.id == idA);
@@ -2610,7 +2610,7 @@ histH = '<p style="text-align:center; color:#888; padding:15px; font-style:itali
 const aI = document.getElementById('area-impressao');
 aI.innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:14px; max-width:780px; margin:0 auto; box-sizing:border-box;"><div style="border:3px double #000; padding:14px;"><table style="width:100%; border-bottom:2px solid #000; padding-bottom:15px; margin-bottom:20px;"><tr><td style="width:25%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:50%; text-align:center; vertical-align:middle;"><h2 style="margin:0; font-size:22px; text-transform:uppercase;">${esc(eN)}</h2><p style="margin:5px 0 0 0; font-size:12px; color:#444;">${esc(eD)}${eT ? '<br>📞 ' + esc(eT) : ''}</p></td><td style="width:25%; text-align:right; vertical-align:middle; font-size:12px;"><strong style="font-size:14px; display:block;">RECIBO A PAGAR</strong><span style="color:#555;">Nº ${numRecibo}</span><br><span style="color:#555;">Emissão: ${dHj}</span><br><span style="color:#555;">Hora: ${hHj}</span></td></tr></table><div style="background:${statusColor}15; border:2px solid ${statusColor}; border-radius:8px; padding:15px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;"><div><span style="font-size:11px; color:#555; text-transform:uppercase; font-weight:bold;">Status da Conta</span><br><strong style="font-size:22px; color:${statusColor};">${status}</strong></div><div style="text-align:right;"><span style="font-size:11px; color:#555; text-transform:uppercase; font-weight:bold;">Tipo</span><br><strong style="font-size:16px; color:#000;">${tipoLabel}</strong></div></div><div style="background:#f9f9f9; border:1px solid #ddd; border-radius:6px; padding:15px; margin-bottom:20px;"><h3 style="margin:0 0 10px 0; font-size:14px; color:#333; text-transform:uppercase; border-bottom:1px solid #ccc; padding-bottom:5px;">📋 Dados do Credor / Beneficiário</h3><table style="width:100%; font-size:13px; line-height:1.8;"><tr><td style="width:30%; color:#555; font-weight:bold;">Nome:</td><td style="font-size:16px; font-weight:bold; color:#000;">${esc(a.nome) || '-'}</td></tr><tr><td style="color:#555; font-weight:bold;">Descrição:</td><td>${esc(a.descricao) || '-'}</td></tr><tr><td style="color:#555; font-weight:bold;">Data de Criação:</td><td>${formatarDataBR(a.data_criacao) || '-'}</td></tr><tr><td style="color:#555; font-weight:bold;">Data de Vencimento:</td><td style="font-weight:bold; color:${status === 'VENCIDO' ? '#ff453a' : '#000'};">${formatarDataBR(a.data_vencimento) || 'Sem vencimento'} ${status === 'VENCIDO' ? ' ⚠️ VENCIDO' : ''}</td></tr></table></div><div style="background:#fff; border:2px solid #000; border-radius:8px; padding:20px; margin-bottom:20px;"><h3 style="margin:0 0 15px 0; font-size:14px; color:#333; text-transform:uppercase; text-align:center; border-bottom:1px solid #ccc; padding-bottom:8px;">💰 Resumo Financeiro</h3><table style="width:100%; font-size:14px;"><tr style="border-bottom:1px dashed #ccc;"><td style="padding:10px; color:#555;">Valor Total da Conta:</td><td style="padding:10px; text-align:right; font-weight:bold; font-size:16px;">R$ ${formatMoeda(a.valor_total)}</td></tr><tr style="border-bottom:1px dashed #ccc; background:#f1f8f1;"><td style="padding:10px; color:green; font-weight:bold;">(-) Total Pago:</td><td style="padding:10px; text-align:right; font-weight:bold; font-size:16px; color:green;">R$ ${formatMoeda(pagos)}</td></tr>${descontos > 0 ? `<tr style="border-bottom:1px dashed #ccc; background:#fff5f5;"><td style="padding:10px; color:#ff453a; font-weight:bold;">(-) Total Descontos (Faltas):</td><td style="padding:10px; text-align:right; font-weight:bold; font-size:16px; color:#ff453a;">- R$ ${formatMoeda(descontos)}</td></tr>` : ''}<tr style="background:${rest > 0 ? '#fff5f5' : '#f1f8f1'};"><td style="padding:12px; color:${rest > 0 ? '#ff453a' : '#30d158'}; font-weight:bold; font-size:15px;">${rest > 0 ? '(=) RESTANTE A PAGAR:' : '(=) QUITADO'}</td><td style="padding:12px; text-align:right; font-weight:bold; font-size:18px; color:${rest > 0 ? '#ff453a' : '#30d158'};">R$ ${formatMoeda(rest)}</td></tr></table></div><div style="margin-bottom:20px;"><h3 style="font-size:14px; color:#333; text-transform:uppercase; border-bottom:2px solid #000; padding-bottom:5px; margin-bottom:10px;">📜 Histórico de Pagamentos / Adiantamentos</h3>${histH}</div>${a.observacoes ? `<div style="background:#fffbe6; border-left:4px solid #ff9f0a; padding:12px; border-radius:4px; margin-bottom:20px;"><strong style="font-size:12px; color:#b45309; text-transform:uppercase;">📝 Observações:</strong><p style="margin:5px 0 0 0; font-size:13px; color:#333; line-height:1.5;">${esc(a.observacoes).replace(/\n/g, '<br>')}</p></div>` : ''}<div style="margin-top:22px; display:flex; justify-content:space-around; gap:20px;"><div style="flex:1; text-align:center;">${c.assinatura ? `<img src="${c.assinatura}" style="max-height:60px;max-width:200px;object-fit:contain;display:block;margin:0 auto -6px;">` : ''}<div style="border-top:1px solid #000; padding-top:8px; font-size:12px; color:#333;"><strong>${esc(c.responsavel || eN)}</strong><br><span style="font-size:10px; color:#555;">Emitente${c.cargo ? ' • ' + esc(c.cargo) : ''}</span></div></div><div style="flex:1; text-align:center;"><div style="border-top:1px solid #000; padding-top:8px; font-size:12px; color:#333;"><strong>${esc(a.nome)}</strong><br><span style="font-size:10px; color:#555;">Beneficiário / Credor</span></div></div></div><div style="margin-top:30px; padding-top:15px; border-top:1px dashed #999; text-align:center; font-size:10px; color:#666;">${eP ? '<strong>Chave PIX:</strong> ' + esc(eP) + '<br>' : ''}Documento gerado automaticamente pelo sistema <strong>${esc(eN)}</strong> em ${dHj} às ${hHj}.<br>Este recibo é válido como comprovante de dívida/acordo entre as partes.</div></div></div>`;
 ajustarUmaPagina(aI);
-setTimeout(() => window.print(), 300);
+imprimirComNome('Recibo_' + (a.nome || 'conta'));
 }
 function enviarWhatsAppAPagar() {
 const idA = document.getElementById('ap_id').value;
@@ -3206,7 +3206,7 @@ itensNaAgenda.splice(idx, 1);
 renderizarItensAgenda();
 }
 // ============ IMPRESSÃO PEDIDO ============
-function imprimirComNome((p.tipo === 'orcamento' ? 'Orcamento_' : 'Pedido_') + (p.cliente || 'cliente'));() {
+function imprimirPedidoOuOrcamento() {
 const idA = document.getElementById('f_id').value;
 if (!idA) return showToast("Salve antes de imprimir!", "error");
 const p = DB.servicos.find(x => x.id == idA);
@@ -3278,7 +3278,7 @@ fotosHtml += '</div></div>';
 }
 const aI = document.getElementById('area-impressao');
 aI.innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:30px; max-width:800px; margin:0 auto; box-sizing:border-box; background:white;"><table style="width:100%; border-bottom:3px solid #000; padding-bottom:15px; margin-bottom:25px;"><tr><td style="width:25%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:50%; text-align:center; vertical-align:middle;"><h1 style="margin:0; font-size:24px; text-transform:uppercase; color:#000;">${esc(eN)}</h1><p style="margin:5px 0 0 0; font-size:13px; color:#444;">${esc(eD)}<br>📞 ${esc(eT)} ${c.chave_pix ? ' | PIX: ' + esc(c.chave_pix) : ''}</p></td><td style="width:25%; text-align:right; vertical-align:middle;"><strong style="font-size:16px; color:#000;">${tD}</strong><br><span style="color:#555; font-size:12px;">Data: ${dHj}</span><br><span style="color:#555; font-size:12px;">Cliente: ${esc(p.cliente) || 'Consumidor Final'}</span></td></tr></table><div style="background:#f9f9f9; padding:15px; border:1px solid #ddd; border-radius:8px; margin-bottom:20px; font-size:14px;"><strong style="font-size:15px; color:#000;"> Cliente:</strong> ${esc(p.cliente) || 'Consumidor Final'}<br>${eC ? `<strong style="color:#555;"> Endereço:</strong> ${esc(eC)}<br>` : ''}${p.cidade ? `<strong style="color:#555;">🏙️ Cidade:</strong> ${esc(p.cidade)}<br>` : ''}${p.lembrete ? `<strong style="color:#555;">📝 Observação:</strong> ${esc(p.lembrete)}` : ''}</div>${secaoDescricaoIA}<table style="width:100%; border-collapse:collapse; margin-bottom:25px; font-size:14px;"><thead><tr style="background:#e0e0e0; border-bottom:2px solid #000;">${tHead}</tr></thead><tbody>${lT}</tbody></table>${fotosHtml}<div style="display:flex; justify-content:space-between; border-top:3px solid #000; padding-top:20px; align-items:flex-start;"><div style="width:55%; font-size:13px; color:#333; line-height:1.5;">${iP ? `<strong style="font-size:14px;">💰 Informações de Pagamento:</strong><br>${iP}` : ''}</div><div style="width:40%; text-align:right;"><div style="background:#f9f9f9; border:2px solid #000; border-radius:8px; padding:15px 20px;"><span style="font-size:12px; color:#555; text-transform:uppercase;">Total Geral</span><br><h2 style="margin:5px 0 0 0; font-size:26px; color:#000;">R$ ${formatMoeda(p.total)}</h2></div>${restaBox}</div></div>${obsFooter}${blocoAssinatura(c)}<div style="margin-top:40px; padding-top:15px; border-top:2px dashed #999; text-align:center; font-size:10px; color:#666;">Documento gerado automaticamente pelo sistema <strong>${esc(eN)}</strong><br>Emitido em ${dHj} às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div></div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome((p.tipo === 'orcamento' ? 'Orcamento_' : 'Pedido_') + (p.cliente || 'cliente'));
 }
 function enviarWhatsAppPedido() {
 const idA = document.getElementById('f_id').value;
@@ -3426,7 +3426,7 @@ renderizarItensCompra();
 document.getElementById('btn_duplicar_compra').style.display = 'block';
 document.getElementById('modalCompras').style.display = 'flex';
 }
-function imprimirComNome('Lista_Compras_' + cL);() {
+function imprimirCompra() {
 if (itensCompraAtual.length === 0) return showToast("Lista vazia!", "error");
 const cL = document.getElementById('c_cliente').value || '-';
 const dT = formatarDataBR(document.getElementById('c_data').value);
@@ -3435,7 +3435,7 @@ const eM = DB.config.nome || "Minha Empresa";
 const logoH = DB.config.logo ? `<img src="${DB.config.logo}" style="max-height:60px; max-width:120px; object-fit:contain;">` : '';
 let lH = itensCompraAtual.map((i, idx) => `<tr><td style="padding:10px; border-bottom:1px solid #ddd; text-align:center; width:5%;">${idx + 1}</td><td style="padding:10px; border-bottom:1px solid #ddd;">${esc(i.item)}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:center; width:10%; font-weight:bold;">${i.qtd}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:right; width:15%;">R$ ${formatMoeda(i.valor)}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:right; width:15%; font-weight:bold;">R$ ${formatMoeda(i.qtd * i.valor)}</td></tr>`).join('');
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:20px; max-width:800px; margin:0 auto;"><table style="width:100%; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;"><tr><td style="width:20%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:60%; text-align:center; vertical-align:middle;"><h2 style="margin:0; font-size:22px; text-transform:uppercase;">Lista de Compras</h2><p style="margin:5px 0 0 0; font-size:14px; color:#555;">${esc(eM)}</p></td><td style="width:20%; text-align:right; vertical-align:middle;"><span style="font-size:13px; color:#555;">Data: <strong>${dT}</strong></span></td></tr></table><div style="background:#f1f3f5; padding:15px; border-left:4px solid #ff2d55; border-radius:4px; margin-bottom:25px; font-size:15px;"><strong>Referência / Cliente / Projeto:</strong> ${esc(cL)}</div><table style="width:100%; border-collapse:collapse; margin-bottom:30px; font-size:14px;"><thead><tr style="background:#e9ecef; border-bottom:2px solid #333;"><th style="padding:12px 10px; text-align:center;">#</th><th style="padding:12px 10px; text-align:left;">Descrição do Item</th><th style="padding:12px 10px; text-align:center;">Qtd</th><th style="padding:12px 10px; text-align:right;">V. Unit.</th><th style="padding:12px 10px; text-align:right;">Subtotal</th></tr></thead><tbody>${lH}</tbody></table><div style="display:flex; justify-content:flex-end;"><div style="background:#f8f9fa; border:1px solid #ccc; border-radius:8px; padding:15px 30px; text-align:right; min-width:250px;"><span style="font-size:14px; color:#555; text-transform:uppercase;">Total Previsto</span><br><strong style="font-size:24px; color:#ff2d55;">R$ ${tL}</strong></div></div><div style="margin-top:50px; text-align:center; font-size:12px; color:#888; border-top:1px dashed #ccc; padding-top:15px;">Documento auxiliar interno para conferência e compra de materiais.</div></div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome('Lista_Compras_' + cL);
 }
 // ============ ESTOQUE ============
 function salvarEstoque() {
@@ -3915,7 +3915,7 @@ window.addEventListener('afterprint', restaurar);
 setTimeout(() => window.print(), 300);
 }  
 // ============ RELATÓRIOS ============
-function imprimirComNome('Relatorio_' + (mensal ? mA + '-' + yA : yA));(tipo) {
+function gerarRelatorio(tipo) {
 const mA = document.getElementById('filtro_mes').value;
 const yA = document.getElementById('filtro_ano').value;
 const eN = DB.config.nome || "Minha Empresa";
@@ -3977,7 +3977,7 @@ if (!hP) hP = `<tr><td colspan="4" style="text-align:center;padding:15px;color:#
 if (!hG) hG = `<tr><td colspan="4" style="text-align:center;padding:15px;color:#666">Nenhum gasto neste período.</td></tr>`;
 
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI', sans-serif; color:#000; padding: 20px;"><h1 style="text-align:center; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;">${esc(eN)}<br><small style="font-size:16px; color:#555;">${tT}</small></h1><div style="display:flex; justify-content:space-between; margin-bottom:25px; background:#f8f9fa; padding:15px; border-radius:8px; border: 1px solid #ddd;"><div style="font-size:14px; line-height:1.6;"><span style="color:#555">Pedidos gerados neste período (Bruto):</span> <strong>R$ ${formatMoeda(totalVendido)}</strong><br><span style="color:#555">Valor que ENTROU no período:</span> <strong style="color:green">R$ ${formatMoeda(totalRecebido)}</strong></div><div style="font-size:14px; line-height:1.6; text-align:right;"><span style="color:#555">Gastos + pagamentos (A Pagar):</span> <strong style="color:red">R$ ${formatMoeda(tG)}</strong><br><br><span style="font-size:16px; color:#555;">Caixa Líquido do Período:</span> <strong style="font-size:20px; color:${sC < 0 ? 'red' : 'green'};">R$ ${formatMoeda(sC)}</strong></div></div><h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">SERVIÇOS E RECEBIMENTOS</h3><table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:30px;"><thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data Ped.</th><th style="padding:10px; border:1px solid #ccc;">Cliente / Serviço</th><th style="padding:10px; border:1px solid #ccc;">Recebimentos do período</th><th style="padding:10px; border:1px solid #ccc;">Valores</th></tr></thead><tbody>${hP}</tbody></table><h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">DESPESAS / GASTOS</h3><table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:20px;"><thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data</th><th style="padding:10px; border:1px solid #ccc;">Descrição</th><th style="padding:10px; border:1px solid #ccc;">Categoria</th><th style="padding:10px; border:1px solid #ccc;">Valor</th></tr></thead><tbody>${hG}</tbody></table></div>`;
-setTimeout(() => window.print(), 400);
+imprimirComNome('Relatorio_' + (mensal ? mA + '-' + yA : yA));
 }
 // ============ PLANO DE CORTE ============
 function normalizarPeca(p) {
@@ -4595,7 +4595,7 @@ function desenharMapasVisuais() {
     });
   });
 }
-function imprimirComNome('Etiquetas_' + c);() {
+function imprimirEtiquetasCorte() {
 if (pecasCorte.length === 0) return showToast("Lista vazia!", "error");
 const c = document.getElementById('corte_cliente_nome').value || "Diversos";
 const l = DB.config.logo || '';
@@ -4618,7 +4618,7 @@ if (cnt > 0) pgs += `</div>`;
 document.getElementById('area-impressao').innerHTML = pgs;
 document.getElementById('area-impressao').style.margin = "0";
 document.getElementById('area-impressao').style.padding = "0";
-setTimeout(() => window.print(), 300);
+imprimirComNome('Etiquetas_' + c);
 }
 function gerarListaCompraDoPlano() {
 if (gruposChapasCalculadas.length === 0) return showToast("Calcule o mapa!", "error");
@@ -4649,7 +4649,7 @@ const nP = document.getElementById('corte_cliente_nome').value || planoAtualNome
 DB.compras.push({ id: generateID(), cliente: "Mat: " + nP, itens: iC, total: 0, data: hojeLocal(), status: 'em_compra' });
 saveDB().then(() => showToast("Lista Gerada!", "success"));
 }
-function imprimirComNome('Plano_Corte_' + nP);() {
+function imprimirPlanoCorte() {
 if (pecasCorte.length === 0 || gruposChapasCalculadas.length === 0) return showToast("Calcule o mapa!", "error");
 const rC = document.getElementById('corte_rotacao').checked ? "S" : "N";
 const c = DB.config || {};
@@ -4677,7 +4677,7 @@ if (cO) hI += `<div style="page-break-before:always;text-align:center;padding-to
 hM += `<div style="page-break-inside:avoid; margin-bottom:20px;"><h3 style="background:#eee;padding:8px;border-radius:4px;border:1px solid #ccc;">${esc(g.titulo)} (${g.sheets.length} Chapas)</h3><table style="width:100%;border-collapse:collapse;text-align:left;font-size:12px;"><thead><tr style="background:#ddd;"><th style="padding:4px;">#</th><th style="padding:4px;">Peça</th><th style="padding:4px;">Q</th><th style="padding:4px;">C</th><th style="padding:4px;">L</th><th style="padding:4px;">Fita</th></tr></thead><tbody>${lT}</tbody></table></div>${hI}`;
 });
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:sans-serif;color:#000;padding:20px;"><h2 style="text-align:center;border-bottom:2px solid #000;padding-bottom:10px;">${esc(nP)}</h2><p style="text-align:center;font-size:14px;color:#333;margin-bottom:30px;">Cliente: <b>${esc(cP)}</b> | Rot: <b>${rC}</b> | Total Fita: <b>${tFM}m</b></p>${hM}</div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome('Plano_Corte_' + nP);
 }
 // ============ VENDA POR M² ============
 function calcularVendaM2() {
@@ -5152,7 +5152,7 @@ let subR_html = subR.map((sr, sridx) => `<div style="display:flex;align-items:ce
 return `<div style="margin-bottom:10px;background:rgba(0,0,0,0.2);padding:12px;border-radius:6px;border:1px solid #333;"><div style="display:flex;align-items:center;margin-bottom:5px;"><div class="todo-circle ${s.concluido ? 'done' : ''}" style="width:22px;height:22px;margin-right:10px;cursor:pointer;" onclick="toggleSubLem(${idx})">${s.concluido ? '<i class="fas fa-check" style="font-size:12px;"></i>' : ''}</div><div style="flex:1;font-size:17px;font-weight:bold;cursor:pointer;${s.concluido ? 'text-decoration:line-through;color:#666;' : 'color:#fff;'}" onclick="toggleSubLem(${idx})">${esc(s.nome)}</div><div style="font-size:12px; color:var(--orange); margin-right:10px;">${formatarDataBR(s.data) || 'Sem data'}</div><i class="fas fa-times" style="color:#666;font-size:16px;cursor:pointer;padding:5px;" onclick="removerSubLem(${idx})"></i></div>${subR_html}<div style="display:flex;align-items:center;padding-left:25px;margin-top:5px;gap:5px;"><i class="fas fa-level-up-alt fa-rotate-90" style="color:#666;font-size:14px;"></i><input type="text" placeholder="Subrotina..." id="n_sr_nome_${idx}" style="background:transparent;border:none;padding:0;margin:0;outline:none;font-size:15px;flex:1;color:#aaa;"><input type="date" id="n_sr_data_${idx}" style="width:110px;margin:0;padding:5px;border-radius:4px;background:rgba(255,255,255,0.05);color:#fff;border:1px solid #444;font-size:12px;"><i class="fas fa-save" style="color:var(--green);cursor:pointer;font-size:18px;padding:3px;" onclick="adicionarSubrotinaLem(${idx})"></i></div></div>`;
 }).join('');
 }
-function imprimirComNome('Lembretes_' + p.titulo);() {
+function imprimirLembrete() {
 if (!idLembreteAberto) return showToast("Abra um grupo primeiro!", "error");
 const p = DB.lembretes.find(x => x.id == idLembreteAberto);
 if (!p) return;
@@ -5191,7 +5191,7 @@ lT += `<tr><td style="padding:6px; border-bottom:1px dashed #f9f9f9; padding-lef
 });
 }
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:20px; border:1px solid #000; max-width:800px; margin:0 auto; box-sizing:border-box;"><table style="width:100%; border-bottom:2px solid #000; padding-bottom:15px; margin-bottom:20px;"><tr><td style="width:25%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:50%; text-align:center; vertical-align:middle;"><h2 style="margin:0; font-size:22px;">${esc(eN)}</h2><p style="margin:5px 0 0 0; font-size:13px; color:#444;">Relatório de Lembretes / Tarefas</p></td><td style="width:25%; text-align:right; vertical-align:middle; font-size:13px;"><span style="color:#555;">Gerado em:<br><b>${dHj}</b></span></td></tr></table><div style="background:#f9f9f9; padding:15px; border-left:4px solid #ff9f0a; border-radius:6px; margin-bottom:20px; font-size:16px;"><strong>Grupo de Lembretes:</strong> ${esc(p.titulo)}<br><span style="font-size:11px;color:#666;">Ordenado por urgência: 🔴 Urgente → 🟠 Prioridade → 🔵 Dia a dia → ⚪ Sem pressa</span></div><table style="width:100%; border-collapse:collapse; margin-bottom:25px; font-size:14px;"><thead><tr style="background:#e0e0e0; border-bottom:2px solid #000;"><th style="padding:10px; text-align:left;">Descrição</th><th style="padding:10px; text-align:center; width:16%;">Urgência</th><th style="padding:10px; text-align:center; width:16%;">Data Prevista</th><th style="padding:10px; text-align:center; width:16%;">Status</th></tr></thead><tbody>${lT}</tbody></table></div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome('Lembretes_' + p.titulo);
 }
 // ============ INICIALIZAÇÃO ============
 window.onload = () => {
