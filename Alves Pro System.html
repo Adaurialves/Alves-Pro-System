@@ -187,20 +187,21 @@ body{background:#fff !important;margin:0;padding:0}
 <div class="menu-item" onclick="mudarTela('tela_lembretes')"><i class="fas fa-bell" style="color:var(--orange)"></i>Lembretes</div>
 <div class="menu-item" onclick="mudarTela('tela_corte')"><i class="fas fa-border-all" style="color:var(--light-gray)"></i>Plano Corte</div>
 <div class="menu-item" style="border-color:var(--cyan); background:rgba(90,200,250,0.1);" onclick="mudarTela('tela_venda_m2')"><i class="fas fa-ruler-combined" style="color:var(--cyan)"></i>Venda por M²</div>
+<div class="menu-item" onclick="mudarTela('tela_clientes')"><i class="fas fa-address-book" style="color:var(--teal)"></i>Clientes</div>
 <div class="menu-item" onclick="mudarTela('tela_config')"><i class="fas fa-cog" style="color:#aaa"></i>Ajustes</div>
 </div>
 <div id="barra_busca" class="busca-container">
-<input type="text" id="input_busca" class="busca-input" placeholder="Pesquisar..." oninput="renderizarTudo()">
+<input type="text" id="input_busca" class="busca-input" placeholder="Pesquisar..." oninput="buscarComDelay()">
 <i class="fas fa-search"></i>
-</div>
+</div> 
 <!-- TELAS -->
 <div id="tela_home" class="tela ativa">
+<div id="home_alertas"></div>
 <div style="background:var(--card); padding:20px; border-radius:15px; border: 1px solid var(--gold); margin-bottom: 15px;">
 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding-bottom: 12px; margin-bottom: 15px;">
 <span style="color:var(--gold); font-size: 13px; font-weight: bold; text-transform: uppercase;"><i class="fas fa-chart-pie"></i> Balanço Mensal</span>
 <div style="display:flex; gap:5px;">
 <select id="filtro_ano" onchange="renderizarGrafico()" style="padding: 6px 10px; background: #2b2d3a; border: 1px solid #444; border-radius: 8px; color: white; font-size: 12px; outline: none; width: auto; margin:0;">
-<option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option>
 </select>
 <select id="filtro_mes" onchange="renderizarGrafico()" style="padding: 6px 10px; background: #2b2d3a; border: 1px solid #444; border-radius: 8px; color: white; font-size: 12px; outline: none; width: auto; margin:0;">
 <option value="01">Jan</option><option value="02">Fev</option><option value="03">Mar</option><option value="04">Abr</option><option value="05">Mai</option><option value="06">Jun</option><option value="07">Jul</option><option value="08">Ago</option><option value="09">Set</option><option value="10">Out</option><option value="11">Nov</option><option value="12">Dez</option>
@@ -262,6 +263,10 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="listaEstoque"></div>
 </div>
 <div id="tela_servicos" class="tela"><div id="listaServicosCatalogo"></div></div>
+<div id="tela_clientes" class="tela">
+<button class="btn-outline" style="color:var(--teal);border-color:var(--teal)" onclick="importarClientesDosPedidos()"><i class="fas fa-file-import"></i> IMPORTAR CLIENTES DOS PEDIDOS</button>
+<div id="listaClientes"></div>
+</div>
 <div id="tela_gastos" class="tela">
 <div class="estoque-summary" style="grid-template-columns:1fr 1fr;">
 <div class="estoque-box" style="border-color:rgba(255,69,58,0.3);"><span><i class="fas fa-calendar-alt"></i> Gastos deste mês</span><strong id="g_resumo_mes" style="color:var(--red);">R$ 0,00</strong></div>
@@ -474,6 +479,8 @@ body{background:#fff !important;margin:0;padding:0}
 <div style="text-align:center; font-size:12px; color:#aaa; margin-bottom: 10px;">Dados salvos automaticamente e offline.</div>
 <div id="sync_status_box" style="padding:10px; border-radius:8px; margin-bottom:10px; font-size:11px; font-weight:bold; text-align:center; background:rgba(255,255,255,0.03); border:1px solid #444; color:#888;">Verificando conexão...</div>
 <button class="btn-outline" style="color:var(--green); border-color:var(--green);" onclick="exportarBackup()"><i class="fas fa-download"></i> BACKUP MANUAL</button>
+<button class="btn-outline" style="color:var(--cyan); border-color:var(--cyan);" onclick="exportarCSV('pedidos')"><i class="fas fa-file-csv"></i> EXPORTAR PEDIDOS (EXCEL)</button>
+<button class="btn-outline" style="color:var(--cyan); border-color:var(--cyan);" onclick="exportarCSV('gastos')"><i class="fas fa-file-csv"></i> EXPORTAR GASTOS (EXCEL)</button>
 <button class="btn-outline" style="color:var(--blue); border-color:var(--blue);" onclick="document.getElementById('import_file').click()"><i class="fas fa-upload"></i> RESTAURAR BACKUP</button>
 <input type="file" id="import_file" style="display:none" accept=".json" onchange="importarBackup(event)">
 <button class="btn-outline" style="color:var(--orange); border-color:var(--orange);" onclick="forcarSyncCompleto()"><i class="fas fa-sync"></i> FORÇAR SINCRONIZAÇÃO</button>
@@ -513,7 +520,7 @@ body{background:#fff !important;margin:0;padding:0}
 <!-- MODAIS -->
 <div id="modalPedido" class="modal"><div class="modal-content">
 <input type="hidden" id="f_id">
-<label>Cliente</label><input type="text" id="f_cliente">
+<label>Cliente</label><input type="text" id="f_cliente" list="lista_clientes" autocomplete="off" onchange="aoEscolherCliente('f')">
 <label id="label_servico">Serviço Principal</label>
 <textarea id="f_servico" rows="4" placeholder="Descreva o serviço ou orçamento principal..."></textarea>
 <div style="display:flex;gap:10px">
@@ -566,6 +573,11 @@ body{background:#fff !important;margin:0;padding:0}
 <input type="date" id="f_parcela3_data" style="margin:0; padding:10px; font-size:12px;">
 </div>
 </div>
+<div id="pr_wrap" style="background:rgba(10,132,255,0.08);border:1px solid rgba(10,132,255,0.3);border-radius:10px;padding:12px;margin-bottom:15px">
+<label style="color:var(--blue);margin-bottom:8px"><i class="fas fa-calendar-check"></i> Parcelas a receber (saldo)</label>
+<div style="display:flex;gap:8px"><div style="flex:1"><label style="font-size:10px">Nº de parcelas</label><input type="number" id="pr_qtd" value="3" min="1"></div><div style="flex:1"><label style="font-size:10px">1º vencimento</label><input type="date" id="pr_primeiro"></div></div>
+<button class="btn-outline" style="color:var(--blue);border-color:var(--blue);margin-bottom:5px" onclick="gerarParcelasReceber()"><i class="fas fa-magic"></i> GERAR PARCELAS DO SALDO</button>
+<div id="pr_container"></div></div>
 </div>
 <label>Endereço</label><input type="text" id="f_endereco">
 <div style="display:flex;gap:10px">
@@ -604,7 +616,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="modalAgenda" class="modal"><div class="modal-content" style="border-color:var(--purple)">
 <h3 style="color:var(--purple);margin-top:0"><i class="fas fa-calendar-alt"></i> Compromisso / Agenda</h3>
 <input type="hidden" id="a_id">
-<label>Cliente / Título</label><input type="text" id="a_cliente">
+<label>Cliente / Título</label><input type="text" id="a_cliente" list="lista_clientes" autocomplete="off" onchange="aoEscolherCliente('a')">
 <label>Descrição / Assunto</label><textarea id="a_servico" rows="3"></textarea>
 <div style="display:flex;gap:10px">
 <div style="flex:1"><label>Data</label><input type="date" id="a_data"></div>
@@ -645,6 +657,7 @@ body{background:#fff !important;margin:0;padding:0}
 <label>Localização</label><input type="text" id="e_localizacao">
 <label>Link do Produto (URL)</label><input type="url" id="e_link" placeholder="https://...">
 <label>Quantidade</label><input type="number" id="e_qtd">
+<label>Estoque mínimo (avisa no Painel)</label><input type="number" id="e_min" min="0" placeholder="0 = sem aviso">
 <label>Valor Venda (R$)</label><input type="number" id="e_venda">
 <button onclick="salvarEstoque()" style="width:100%;padding:15px;background:var(--orange);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:15px;cursor:pointer">SALVAR</button>
 <button onclick="fecharModais()" style="width:100%;background:none;border:none;color:#888;margin-top:10px;cursor:pointer">Cancelar</button>
@@ -778,7 +791,7 @@ body{background:#fff !important;margin:0;padding:0}
 </div></div>
 <div id="modalCompras" class="modal"><div class="modal-content">
 <input type="hidden" id="c_id">
-<label>Cliente/Referência</label><input type="text" id="c_cliente" placeholder="Ex: Projeto Cozinha">
+<label>Cliente/Referência</label><input type="text" id="c_cliente" list="lista_clientes" autocomplete="off" placeholder="Ex: Projeto Cozinha">
 <div style="display:flex;gap:10px">
 <div style="flex:1"><label>Data</label><input type="date" id="c_data"></div>
 <div style="flex:1"><label>Status</label>
@@ -905,6 +918,26 @@ body{background:#fff !important;margin:0;padding:0}
 </div>
 <button onclick="salvarDesenhoAssinatura()" style="width:100%;padding:15px;background:var(--green);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer"><i class="fas fa-check"></i> USAR ESTA ASSINATURA</button>
 </div></div>
+<div id="modalEditarItem" class="modal"><div class="modal-content" style="border-color:var(--blue)">
+<h3 style="color:var(--blue);margin-top:0"><i class="fas fa-edit"></i> Editar item</h3>
+<div id="ei_box_nome"><label>Nome</label><input type="text" id="ei_nome"></div>
+<div style="display:flex;gap:10px"><div style="flex:1"><label>Quantidade</label><input type="number" id="ei_qtd" min="1"></div><div style="flex:1"><label>Valor Un. (R$)</label><input type="number" id="ei_valor" step="0.01"></div></div>
+<button onclick="confirmarEditarItem()" style="width:100%;padding:15px;background:var(--blue);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer">SALVAR ITEM</button>
+<button onclick="document.getElementById('modalEditarItem').style.display='none'" style="width:100%;background:none;border:none;color:#888;margin-top:10px;cursor:pointer">Cancelar</button>
+</div></div>
+<div id="modalClientes" class="modal"><div class="modal-content" style="border-color:var(--teal)">
+<h3 style="color:var(--teal);margin-top:0"><i class="fas fa-address-book"></i> Cliente</h3>
+<input type="hidden" id="cl_id">
+<label>Nome</label><input type="text" id="cl_nome">
+<label>Telefone / WhatsApp (com DDD)</label><input type="tel" id="cl_tel" placeholder="(12) 91234-5678">
+<label>Endereço</label><input type="text" id="cl_end">
+<div style="display:flex;gap:10px"><div style="flex:1"><label>Nº</label><input type="text" id="cl_num"></div><div style="flex:2"><label>Comp.</label><input type="text" id="cl_comp"></div></div>
+<label>Cidade</label><input type="text" id="cl_cidade">
+<label>Observações</label><textarea id="cl_obs" rows="2"></textarea>
+<button onclick="salvarCliente()" style="width:100%;padding:15px;background:var(--teal);border:none;border-radius:8px;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer">SALVAR CLIENTE</button>
+<button onclick="fecharModais()" style="width:100%;background:none;border:none;color:#888;margin-top:10px;cursor:pointer">Cancelar</button>
+</div></div>
+<datalist id="lista_clientes"></datalist>
 <div id="foto_viewer" class="foto-viewer">
 <button class="foto-viewer-close" onclick="fecharVisualizadorFoto()"><i class="fas fa-times"></i></button>
 <img id="foto_viewer_img" src="">
@@ -913,6 +946,271 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="area-impressao"></div>
 </div>
 <script>
+// ============ FOTOS EM BLOCOS SEPARADOS ============
+let FOTOS = {}, fotosPronto = false, idbFotos = null, migrandoFotos = false;
+let DIRTY = new Set(); try { DIRTY = new Set(JSON.parse(localStorage.getItem('alvesFotosDirty') || '[]')); } catch (e) { }
+function salvarDirty() { try { localStorage.setItem('alvesFotosDirty', JSON.stringify([...DIRTY])); } catch (e) { } }
+function idbAbrir() { return new Promise(res => { try { const r = indexedDB.open('alvesProFotos', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => { idbFotos = r.result; res(); }; r.onerror = () => res(); } catch (e) { res(); } }); }
+function idbPut(k, v) { if (!idbFotos) return; try { idbFotos.transaction('f', 'readwrite').objectStore('f').put(v, k); } catch (e) { } }
+function idbDel(k) { if (!idbFotos) return; try { idbFotos.transaction('f', 'readwrite').objectStore('f').delete(k); } catch (e) { } }
+function idbCarregarTudo() { return new Promise(res => { if (!idbFotos) return res(); try { const q = idbFotos.transaction('f').objectStore('f').openCursor(); q.onsuccess = e => { const c = e.target.result; if (c) { FOTOS[c.key] = c.value; c.continue(); } else res(); }; q.onerror = () => res(); } catch (e) { res(); } }); }
+const fotosPromessa = idbAbrir().then(idbCarregarTudo).then(() => { fotosPronto = true; });
+function hashFoto(s) { let h = s.length; for (let i = 0; i < s.length; i += 97) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + '_' + h; }
+function chavesFotos() {
+const m = {};
+(DB.servicos || []).forEach(p => { if (p.fotos && p.fotos.length) m['p_' + p.id] = JSON.stringify(p.fotos); });
+(DB.gastos || []).forEach(g => { if (g.recibo_foto) m['g_' + g.id] = g.recibo_foto; });
+return m;
+}
+function leanDB() { return leanDe(DB); }
+function leanDe(B) {
+const c = Object.assign({}, B);
+c.servicos = (B.servicos || []).map(p => { if (!p.fotos) return p; const q = Object.assign({}, p); delete q.fotos; return q; });
+c.gastos = (B.gastos || []).map(g => { if (!g.recibo_foto) return g; const q = Object.assign({}, g); delete q.recibo_foto; return q; });
+return c;
+}
+function anexarFotos() {
+(DB.servicos || []).forEach(p => { const v = FOTOS['p_' + p.id]; if (v && !(p.fotos && p.fotos.length)) { try { p.fotos = JSON.parse(v); } catch (e) { } } });
+(DB.gastos || []).forEach(g => { const v = FOTOS['g_' + g.id]; if (v && !g.recibo_foto) g.recibo_foto = v; });
+}
+function aplicarFotoRemota(k) {
+const id = k.slice(2), v = FOTOS[k];
+if (k.charAt(0) === 'p') { const p = (DB.servicos || []).find(x => String(x.id) === id); if (p) { try { p.fotos = v ? JSON.parse(v) : []; } catch (e) { } } }
+else { const g = (DB.gastos || []).find(x => String(x.id) === id); if (g) g.recibo_foto = v || ''; }
+}
+function enviarFoto(k) {
+const v = FOTOS[k];
+if (v == null || !isOnline) return;
+database.ref('alvesFotos/' + k).set(v).then(() => database.ref('alvesFotosIdx/' + k).set(hashFoto(v))).then(() => { DIRTY.delete(k); salvarDirty(); }).catch(e => console.warn('Foto não enviada:', e));
+}
+function apagarFotoLocalENuvem(k) {
+delete FOTOS[k]; idbDel(k); DIRTY.delete(k); salvarDirty();
+if (isOnline) { database.ref('alvesFotos/' + k).remove(); database.ref('alvesFotosIdx/' + k).remove(); }
+}
+function sincronizarFotos() {
+if (!fotosPronto) return;
+try {
+const want = chavesFotos();
+Object.keys(want).forEach(k => { if (FOTOS[k] !== want[k]) { FOTOS[k] = want[k]; idbPut(k, want[k]); DIRTY.add(k); salvarDirty(); enviarFoto(k); } });
+Object.keys(FOTOS).forEach(k => { if (!(k in want) && k.charAt(1) === '_') apagarFotoLocalENuvem(k); });
+} catch (e) { console.warn('sincronizarFotos:', e); }
+}
+function iniciarFotosNuvem() {
+fotosPromessa.then(() => {
+anexarFotos();
+if (typeof renderizarTudo === 'function') renderizarTudo();
+database.ref('alvesFotosIdx').on('value', async snap => {
+const idx = snap.val() || {};
+let mudou = false;
+for (const k of Object.keys(idx)) {
+if (DIRTY.has(k)) { enviarFoto(k); continue; }
+const loc = FOTOS[k];
+if (loc != null && hashFoto(loc) === idx[k]) continue;
+try {
+const sv = await database.ref('alvesFotos/' + k).once('value');
+const v = sv.val();
+if (v != null) { FOTOS[k] = v; idbPut(k, v); aplicarFotoRemota(k); mudou = true; }
+} catch (e) { console.warn('Falha ao baixar foto', k, e); }
+}
+DIRTY.forEach(k => { if (!(k in idx)) enviarFoto(k); });
+Object.keys(FOTOS).forEach(k => {
+if (k.charAt(1) === '_' && !(k in idx) && !DIRTY.has(k)) { delete FOTOS[k]; idbDel(k); aplicarFotoRemota(k); mudou = true; }
+});
+if (mudou) renderizarTudo();
+const want = chavesFotos();
+if (isOnline && !migrandoFotos && Object.keys(want).some(k => FOTOS[k] !== want[k])) {
+migrandoFotos = true;
+Promise.resolve(saveDB()).finally(() => { migrandoFotos = false; });
+}
+});
+});
+}
+// ============ SALVAMENTO POR COLEÇÃO ============
+const COLS = ['servicos', 'estoque', 'catalogo_servicos', 'gastos', 'orcamentos', 'compras', 'planos_corte', 'pendencias', 'lembretes', 'a_pagar', 'clientes', 'config'];
+let snapCol = {};
+function snapDe(o) { const l = leanDe(o || {}); const r = {}; COLS.forEach(c => { r[c] = JSON.stringify(l[c] === undefined ? null : l[c]); }); return r; }
+function mesclarDB(cloud, local) {
+const out = Object.assign({}, cloud);
+out.col_ts = Object.assign({}, cloud.col_ts || {});
+const up = {};
+COLS.forEach(c => {
+const tc = cloud.col_ts ? (cloud.col_ts[c] || 0) : (cloud.last_updated || 0);
+const tl = local.col_ts ? (local.col_ts[c] || 0) : (local.last_updated || 0);
+if (tl > tc && JSON.stringify(local[c]) !== JSON.stringify(cloud[c])) {
+out[c] = local[c]; out.col_ts[c] = tl; up[c] = local[c] === undefined ? null : local[c];
+}
+});
+out.last_updated = Math.max(cloud.last_updated || 0, local.last_updated || 0);
+return { db: out, up };
+}
+function enviarColecoes(up) {
+const u = Object.assign({}, up, { last_updated: DB.last_updated || Date.now(), col_ts: DB.col_ts || {} });
+isSyncing = true;
+return database.ref('alvesProDB').update(u).finally(() => setTimeout(() => { isSyncing = false; }, 600));
+}
+// ============ PARCELAS A RECEBER ============
+let parcelasReceberTemp = [];
+function recebidoParcelasTemp() { return parcelasReceberTemp.filter(x => x.recebido).reduce((a, x) => a + (parseFloat(x.valor) || 0), 0); }
+function listaRecebimentos(p) {
+const r = [];
+[[p.pago_entrada, p.data_entrada], [p.pago_parcela1, p.data_parcela1], [p.pago_parcela2, p.data_parcela2], [p.pago_parcela3, p.data_parcela3]].forEach(a => { if (a[0] > 0) r.push({ valor: a[0], data: a[1] }); });
+(p.parcelas_receber || []).forEach(x => { if (x.recebido) r.push({ valor: parseFloat(x.valor) || 0, data: x.data_receb || x.venc }); });
+return r;
+}
+function gerarParcelasReceber() {
+const g = id => parseFloat(document.getElementById(id).value) || 0;
+const saldo = g('f_total') - (g('f_entrada') + g('f_parcela1') + g('f_parcela2') + g('f_parcela3'));
+const n = parseInt(document.getElementById('pr_qtd').value) || 0;
+const d1 = document.getElementById('pr_primeiro').value;
+if (saldo <= 0.01) return showToast('Não há saldo a receber. Confira o valor Final.', 'error');
+if (n < 1) return showToast('Informe o nº de parcelas!', 'error');
+if (!d1) return showToast('Informe o 1º vencimento!', 'error');
+if (parcelasReceberTemp.length && !confirm('Substituir as parcelas atuais? Os recebimentos marcados nelas serão desfeitos.')) return;
+const base = Math.floor(saldo / n * 100) / 100;
+parcelasReceberTemp = [];
+for (let i = 0; i < n; i++) {
+const v = i === n - 1 ? +(saldo - base * (n - 1)).toFixed(2) : base;
+parcelasReceberTemp.push({ id: generateID() + i, num: i + 1, valor: v, venc: addMesesISO(d1, i), recebido: false, data_receb: '' });
+}
+somarPagamentos();
+renderParcelasReceber();
+showToast(n + ' parcelas geradas!', 'success');
+}
+function renderParcelasReceber() {
+const c = document.getElementById('pr_container');
+if (!c) return;
+if (!parcelasReceberTemp.length) { c.innerHTML = '<div style="text-align:center;color:#666;font-size:12px;padding:8px">Sem parcelas. Informe e toque em GERAR.</div>'; return; }
+const n = parcelasReceberTemp.length, hj = hojeLocal();
+c.innerHTML = '<div class="pagamento-historico" style="max-height:280px">' + parcelasReceberTemp.map((p, i) => {
+const atras = !p.recebido && p.venc && p.venc < hj;
+return `<div class="pagamento-row" style="gap:6px;${p.recebido ? 'opacity:.6' : ''}">
+<div class="todo-circle ${p.recebido ? 'done' : ''}" style="cursor:pointer;margin-right:2px" onclick="togglePagoParcelaReceber(${i})">${p.recebido ? '<i class="fas fa-check"></i>' : ''}</div>
+<span style="font-size:11px;color:${atras ? 'var(--red)' : '#888'};min-width:32px">${p.num}/${n}</span>
+<input type="date" value="${p.venc}" onchange="editarParcelaReceber(${i},'venc',this.value)" style="margin:0;padding:6px;font-size:12px;width:135px;${atras ? 'border-color:var(--red)' : ''}">
+<input type="number" step="0.01" value="${p.valor}" onchange="editarParcelaReceber(${i},'valor',this.value)" style="margin:0;padding:6px;font-size:12px;width:90px">
+<i class="fas fa-trash" style="color:var(--red);cursor:pointer;padding:6px" onclick="removerParcelaReceber(${i})"></i>
+</div>${atras ? '<div style="font-size:10px;color:var(--red);margin:-4px 0 6px 40px">⚠️ Atrasada</div>' : ''}${p.recebido && p.data_receb ? '<div style="font-size:10px;color:var(--green);margin:-4px 0 6px 40px">Recebida em ' + formatarDataBR(p.data_receb) + '</div>' : ''}`;
+}).join('') + '</div><div style="font-size:11px;margin-top:6px;color:#888">Toque no círculo para marcar como recebida (entra no "Já Recebido" na data de hoje).</div>';
+}
+function togglePagoParcelaReceber(i) {
+const p = parcelasReceberTemp[i];
+p.recebido = !p.recebido;
+p.data_receb = p.recebido ? hojeLocal() : '';
+somarPagamentos();
+renderParcelasReceber();
+}
+function editarParcelaReceber(i, campo, val) {
+const p = parcelasReceberTemp[i];
+if (campo === 'valor') p.valor = parseFloat(val) || 0; else p.venc = val;
+somarPagamentos();
+renderParcelasReceber();
+}
+function removerParcelaReceber(i) {
+parcelasReceberTemp.splice(i, 1);
+parcelasReceberTemp.forEach((x, k) => x.num = k + 1);
+somarPagamentos();
+renderParcelasReceber();
+}
+// ============ CLIENTES ============
+const normNome = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function limparTel(t) { const d = String(t || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('55') && d.length >= 12) return d; if (d.length === 10 || d.length === 11) return '55' + d; return d; }
+function urlWhats(tel, txt) { return 'https://wa.me/' + limparTel(tel) + '?text=' + encodeURIComponent(txt || ''); }
+function acharCliente(nome, id) {
+const l = DB.clientes || [];
+if (id) { const c = l.find(x => x.id == id); if (c) return c; }
+const n = normNome(nome);
+return n ? l.find(x => normNome(x.nome) === n) : null;
+}
+function telefoneClientePedido(p) { const c = acharCliente(p.cliente, p.cliente_id); return c ? c.telefone : ''; }
+function garantirCliente(nome, end, num, comp, cidade) {
+nome = String(nome || '').trim();
+if (!nome) return '';
+garantirArraysDB();
+let c = acharCliente(nome);
+if (!c) { c = { id: generateID(), nome, telefone: '', endereco: end || '', numero: num || '', complemento: comp || '', cidade: cidade || '', obs: '' }; DB.clientes.push(c); }
+else { if (!c.endereco && end) c.endereco = end; if (!c.numero && num) c.numero = num; if (!c.complemento && comp) c.complemento = comp; if (!c.cidade && cidade) c.cidade = cidade; }
+return c.id;
+}
+function aoEscolherCliente(pref) {
+const c = acharCliente(document.getElementById(pref + '_cliente').value);
+if (!c) return;
+[['endereco', 'endereco'], ['numero', 'numero'], ['complemento', 'complemento'], ['cidade', 'cidade']].forEach(a => {
+const el = document.getElementById(pref + '_' + a[0]);
+if (el && !el.value && c[a[1]]) el.value = c[a[1]];
+});
+}
+function estatisticasCliente(c) {
+let n = 0, total = 0, pago = 0;
+(DB.servicos || []).forEach(p => { if (p.tipo !== 'servico') return; if ((p.cliente_id && p.cliente_id == c.id) || normNome(p.cliente) === normNome(c.nome)) { n++; total += p.total || 0; pago += p.pago || 0; } });
+return { n, total, deve: Math.max(0, total - pago) };
+}
+function renderizarListaClientes(t) {
+const el = document.getElementById('listaClientes');
+if (!el) return;
+const lista = (DB.clientes || []).filter(c => ((c.nome || '') + ' ' + (c.telefone || '') + ' ' + (c.cidade || '')).toLowerCase().includes(t || '')).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+if (!lista.length) { el.innerHTML = '<div class="lista-vazia"><i class="fas fa-address-book"></i>Nenhum cliente.<br>Toque no <b>+</b> ou use IMPORTAR.</div>'; return; }
+el.innerHTML = lista.map(c => {
+const st = estatisticasCliente(c);
+const tel = limparTel(c.telefone);
+const end = [c.endereco, c.numero, c.complemento, c.cidade].filter(Boolean).join(', ');
+return `<div class="item-card" style="border-left-color:var(--teal)">
+<div class="card-header"><h4 onclick="editarCliente(${c.id})">${esc(c.nome)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('clientes', ${c.id})"></i></div>
+<div style="font-size:13px;color:#ddd">${c.telefone ? '<i class="fas fa-phone" style="color:var(--teal)"></i> ' + esc(c.telefone) : '<span style="color:#666">Sem telefone</span>'}</div>
+${end ? '<div style="font-size:11px;color:#888;margin-top:3px"><i class="fas fa-map-pin"></i> ' + esc(end) + '</div>' : ''}
+${c.obs ? '<div style="font-size:11px;color:#aaa;margin-top:3px"><i class="fas fa-sticky-note" style="color:var(--gold)"></i> ' + esc(c.obs) + '</div>' : ''}
+<div class="financeiro-grid"><div class="fin-box"><span>Pedidos</span><strong>${st.n}</strong></div><div class="fin-box"><span>Total vendido</span><strong style="color:var(--green)">R$ ${formatMoeda(st.total)}</strong></div><div class="fin-box"><span>Deve</span><strong style="color:${st.deve > 0 ? 'var(--red)' : 'var(--green)'}">R$ ${formatMoeda(st.deve)}</strong></div></div>
+<div style="display:flex;gap:8px;margin-top:10px">
+${tel ? `<button class="btn-outline" style="color:#25D366;border-color:#25D366;margin:0;padding:8px;font-size:11px" onclick="window.open(urlWhats('${tel}',''),'_blank')"><i class="fab fa-whatsapp"></i> WHATSAPP</button><a href="tel:+${tel}" class="btn-outline" style="color:var(--blue);border-color:var(--blue);margin:0;padding:8px;font-size:11px;text-decoration:none;box-sizing:border-box"><i class="fas fa-phone"></i> LIGAR</a>` : ''}
+<button class="btn-outline" style="color:var(--gold);border-color:var(--gold);margin:0;padding:8px;font-size:11px" onclick="verPedidosCliente(${c.id})"><i class="fas fa-list"></i> PEDIDOS</button>
+</div></div>`;
+}).join('');
+}
+function verPedidosCliente(id) {
+const c = (DB.clientes || []).find(x => x.id == id);
+if (!c) return;
+document.getElementById('input_busca').value = c.nome;
+mudarTela('tela_pedidos');
+}
+function editarCliente(id) {
+const c = (DB.clientes || []).find(x => x.id == id);
+if (!c) return showToast('Cliente não encontrado!', 'error');
+document.getElementById('cl_id').value = c.id;
+document.getElementById('cl_nome').value = c.nome || '';
+document.getElementById('cl_tel').value = c.telefone || '';
+document.getElementById('cl_end').value = c.endereco || '';
+document.getElementById('cl_num').value = c.numero || '';
+document.getElementById('cl_comp').value = c.complemento || '';
+document.getElementById('cl_cidade').value = c.cidade || '';
+document.getElementById('cl_obs').value = c.obs || '';
+document.getElementById('modalClientes').style.display = 'flex';
+}
+function salvarCliente() {
+garantirArraysDB();
+const nome = document.getElementById('cl_nome').value.trim();
+if (!nome) return showToast('Digite o nome do cliente!', 'error');
+const id = document.getElementById('cl_id').value;
+const dup = DB.clientes.find(x => normNome(x.nome) === normNome(nome) && x.id != id);
+if (dup) return showToast('Já existe um cliente com esse nome!', 'error');
+const o = { id: id || generateID(), nome, telefone: document.getElementById('cl_tel').value.trim(), endereco: document.getElementById('cl_end').value.trim(), numero: document.getElementById('cl_num').value.trim(), complemento: document.getElementById('cl_comp').value.trim(), cidade: document.getElementById('cl_cidade').value.trim(), obs: document.getElementById('cl_obs').value.trim() };
+if (id) {
+const i = DB.clientes.findIndex(x => x.id == id);
+if (i > -1) DB.clientes[i] = o;
+DB.servicos.forEach(p => { if (p.cliente_id == id) p.cliente = nome; });
+} else DB.clientes.push(o);
+saveDB().then(() => { fecharModais(); renderizarTudo(); showToast('Cliente salvo!', 'success'); }).catch(e => showToast('Erro: ' + e.message, 'error'));
+}
+function importarClientesDosPedidos() {
+garantirArraysDB();
+let novos = 0;
+[...DB.servicos].sort((a, b) => (b.id || 0) - (a.id || 0)).forEach(p => {
+const n = (p.cliente || '').trim();
+if (!n || acharCliente(n)) return;
+DB.clientes.push({ id: generateID() + novos, nome: n, telefone: '', endereco: p.endereco || '', numero: p.numero || '', complemento: p.complemento || '', cidade: p.cidade || '', obs: '' });
+novos++;
+});
+if (!novos) return showToast('Todos os clientes dos pedidos já estão cadastrados.', 'info');
+saveDB().then(() => { renderizarTudo(); showToast(novos + ' cliente(s) importado(s)! Agora adicione os telefones.', 'success'); });
+}
 // ============ FIREBASE CONFIG ============
 const firebaseConfig = {
 apiKey: "AIzaSyB1c4Mir1IEc5DyIHUncWUzoNk7ocYXAcg",
@@ -929,8 +1227,10 @@ const database = firebase.database();
 let DB = {
 servicos: [], estoque: [], catalogo_servicos: [], gastos: [],
 orcamentos: [], compras: [], planos_corte: [], pendencias: [],
-lembretes: [], a_pagar: [], config: {}
+lembretes: [], a_pagar: [], clientes: [], config: {}
 };
+let _bt;
+function buscarComDelay() { clearTimeout(_bt); _bt = setTimeout(renderizarTudo, 250); }
 let isInitialLoad = true;
 let isSyncing = false;
 let isOnline = navigator.onLine;
@@ -948,6 +1248,7 @@ let filtroAPagarAtual = 'todos';
 let pagamentosTempAPagar = [];
 let parcelasTempAPagar = [];
 let idxPecaEditando = null;
+let marcasCorte = {};
 let deferredPrompt = null;
 // ============ FILTROS + URGÊNCIA (PEDIDOS / AGENDA / LEMBRETES) ============
 let filtroPedidoAtual = 'todos';
@@ -1117,16 +1418,21 @@ DB.planos_corte = DB.planos_corte || [];
 DB.pendencias = DB.pendencias || [];
 DB.lembretes = DB.lembretes || [];
 DB.a_pagar = DB.a_pagar || [];
+DB.clientes = DB.clientes || [];
 DB.config = DB.config || {};
 }
 function saveDB() {
 DB.last_updated = Date.now();
-try { localStorage.setItem('alvesProDB', JSON.stringify(DB)); }
+sincronizarFotos();
+DB.col_ts = DB.col_ts || {};
+const mudouCols = {};
+{ const lean = leanDB(); COLS.forEach(c => { const v = lean[c] === undefined ? null : lean[c]; const js = JSON.stringify(v); if (snapCol[c] !== js) { DB.col_ts[c] = DB.last_updated; mudouCols[c] = v; snapCol[c] = js; } }); }
+try { localStorage.setItem('alvesProDB', JSON.stringify(leanDB())); }
 catch (e) { showToast('Memória local cheia (muitas fotos?)', 'error'); }
 if (!isOnline) return Promise.resolve();
 isSyncing = true;
 updateSyncIndicator('saving', 'Salvando...');
-const envio = Promise.resolve().then(() => database.ref('alvesProDB').set(DB)).then(() => 'ok');
+const envio = Promise.resolve().then(() => Object.keys(mudouCols).length ? database.ref('alvesProDB').update(Object.assign({}, mudouCols, { last_updated: DB.last_updated, col_ts: DB.col_ts })) : null).then(() => 'ok');
 const limite = new Promise(r => setTimeout(() => r('timeout'), 8000));
 return Promise.race([envio, limite]).then(r => {
 if (r === 'ok') updateSyncIndicator('synced', 'Salvo');
@@ -1140,6 +1446,8 @@ showToast('Erro ao enviar: ' + e.message, 'error');
 function initDB() {
 if (dbIniciado) return;
 dbIniciado = true;
+iniciarFotosNuvem();
+try { snapCol = snapDe(JSON.parse(localStorage.getItem('alvesProDB') || '{}')); } catch (e) { }
 let primeiraCarga = true;
 const l = localStorage.getItem('alvesProDB');
 let localDB = l ? JSON.parse(l) : null;
@@ -1147,34 +1455,15 @@ database.ref('alvesProDB').on('value', (s) => {
 if (isSyncing) return;
 const cloudDB = s.val();
 if (cloudDB && localDB) {
-const cT = cloudDB.last_updated || 0;
-const lT = localDB.last_updated || 0;
-if (cT > lT) {
-DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(DB));
-if (!isInitialLoad) {
-updateSyncIndicator('synced', 'Atualizado');
-carregarDados();
-}
-} else if (lT > cT) {
-DB = localDB;
-if (isOnline) {
-isSyncing = true;
-updateSyncIndicator('saving', 'Enviando...');
-database.ref('alvesProDB').set(DB).then(() => {
-isSyncing = false;
-updateSyncIndicator('synced', 'Enviado');
-}).catch(e => {
-isSyncing = false;
-updateSyncIndicator('error', 'Erro');
-});
-}
-} else {
-DB = cloudDB;
-}
+const base = primeiraCarga ? localDB : DB;
+const r = mesclarDB(cloudDB, leanDe(base));
+DB = r.db;
+try { localStorage.setItem('alvesProDB', JSON.stringify(leanDB())); } catch (e) { }
+if (Object.keys(r.up).length && isOnline) { updateSyncIndicator('saving', 'Enviando...'); enviarColecoes(r.up).then(() => updateSyncIndicator('synced', 'Enviado')).catch(() => updateSyncIndicator('error', 'Erro')); }
+else if (!isInitialLoad) updateSyncIndicator('synced', 'Atualizado');
 } else if (cloudDB) {
 DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(DB));
+localStorage.setItem('alvesProDB', JSON.stringify(leanDB()));
 } else if (localDB) {
 DB = localDB;
 if (isOnline) {
@@ -1183,6 +1472,7 @@ database.ref('alvesProDB').set(DB).then(() => { isSyncing = false; }).catch(e =>
 }
 }
 garantirArraysDB();
+snapCol = snapDe(DB);
 if (primeiraCarga) {
 primeiraCarga = false;
 isInitialLoad = false;
@@ -1206,29 +1496,25 @@ updateSyncStatusBox();
 }
 }
 function syncOfflineData() {
-const l = localStorage.getItem('alvesProDB');
-if (!l) return;
-let localDB = JSON.parse(l);
-database.ref('alvesProDB').once('value').then(s => {
-const cloudDB = s.val();
-let cT = cloudDB ? (cloudDB.last_updated || 0) : 0;
-let lT = localDB.last_updated || 0;
-if (lT > cT) {
-isSyncing = true;
-database.ref('alvesProDB').set(localDB).then(() => {
-isSyncing = false;
-DB = localDB;
+database.ref('alvesProDB').once('value').then(sn => {
+const cloudDB = sn.val();
+if (!cloudDB) {
+const l = leanDB(), all = {};
+COLS.forEach(c => { all[c] = l[c] === undefined ? null : l[c]; });
+return enviarColecoes(all).then(() => { snapCol = snapDe(DB); updateSyncIndicator('synced', 'Sincronizado!'); });
+}
+const r = mesclarDB(cloudDB, leanDB());
+DB = r.db;
+try { localStorage.setItem('alvesProDB', JSON.stringify(leanDB())); } catch (e) { }
+const envio = Object.keys(r.up).length ? enviarColecoes(r.up) : Promise.resolve();
+return envio.then(() => {
+snapCol = snapDe(DB);
+garantirArraysDB();
 updateSyncIndicator('synced', 'Sincronizado!');
 showToast('Dados sincronizados!', 'success');
 carregarDados();
-}).catch(e => { isSyncing = false; updateSyncIndicator('error', 'Erro'); });
-} else {
-DB = cloudDB;
-localStorage.setItem('alvesProDB', JSON.stringify(DB));
-updateSyncIndicator('synced', 'Atualizado!');
-carregarDados();
-}
-}).catch(e => { console.error(e); });
+});
+}).catch(e => { console.error(e); updateSyncIndicator('error', 'Erro'); });
 }
 function forcarSyncCompleto() {
 if (!isOnline) return showToast('Sem internet!', 'error');
@@ -1249,6 +1535,8 @@ carregarDados();
 function limparBancoDados() {
 const resp = prompt("Digite APAGAR para confirmar a exclusão TOTAL da nuvem:");
 if (resp === "APAGAR") {
+exportarBackup();
+database.ref('alvesFotos').remove(); database.ref('alvesFotosIdx').remove();
 database.ref('alvesProDB').remove().then(() => {
 localStorage.removeItem('alvesProDB');
 location.reload();
@@ -1256,6 +1544,49 @@ location.reload();
 } else if (resp !== null) {
 showToast("Cancelado. Digite exatamente APAGAR.", "error");
 }
+}
+let _eiItem = null, _eiCb = null;
+function abrirEditarItem(item, comNome, cb) {
+if (!item) return;
+_eiItem = item; _eiCb = cb;
+document.getElementById('ei_box_nome').style.display = comNome ? 'block' : 'none';
+document.getElementById('ei_nome').value = item.item || '';
+document.getElementById('ei_qtd').value = item.qtd;
+document.getElementById('ei_valor').value = item.valor;
+document.getElementById('modalEditarItem').style.display = 'flex';
+}
+function confirmarEditarItem() {
+if (!_eiItem) return;
+if (document.getElementById('ei_box_nome').style.display !== 'none') {
+const n = document.getElementById('ei_nome').value.trim();
+if (n) _eiItem.item = n;
+}
+_eiItem.qtd = Math.max(1, parseInt(document.getElementById('ei_qtd').value) || 1);
+_eiItem.valor = parseFloat(document.getElementById('ei_valor').value) || 0;
+document.getElementById('modalEditarItem').style.display = 'none';
+if (_eiCb) _eiCb();
+}
+function atualizarListaClientes() {
+const dl = document.getElementById('lista_clientes');
+if (!dl) return;
+const nomes = [...new Set((DB.servicos || []).map(p => (p.cliente || '').trim()).concat((DB.clientes || []).map(c => (c.nome || '').trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+dl.innerHTML = nomes.map(n => '<option value="' + esc(n) + '">').join('');
+}
+function exportarCSV(tipo) {
+const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+const n = v => String(parseFloat(v || 0).toFixed(2)).replace('.', ',');
+let linhas;
+if (tipo === 'gastos') {
+linhas = [['Data', 'Descrição', 'Categoria', 'Valor']].concat((DB.gastos || []).map(g => [formatarDataBR(g.data), g.descricao, (CAT_GASTOS[g.categoria || 'outros'] || CAT_GASTOS.outros).nome, n(g.valor)]));
+} else {
+linhas = [['Data', 'Cliente', 'Tipo', 'Status', 'Serviço', 'Total', 'Pago', 'Resta']].concat((DB.servicos || []).filter(p => p.tipo !== 'compromisso').map(p => [formatarDataBR(p.data), p.cliente, p.tipo, p.status, (p.servico || '').replace(/\s+/g, ' '), n(p.total), n(p.pago), n(Math.max(0, (p.total || 0) - (p.pago || 0)))]));
+}
+const csv = '\ufeff' + linhas.map(l => l.map(q).join(';')).join('\r\n');
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+a.download = tipo + '_' + hojeLocal() + '.csv';
+a.click();
+showToast('Planilha exportada!', 'success');
 }
 function exportarBackup() {
 const d = JSON.stringify(DB, null, 2);
@@ -1451,6 +1782,7 @@ showToast("Configurações salvas!", "success");
 }
 // ============ CARREGAR DADOS ============
 function carregarDados() {
+anexarFotos();
 dadosPedidos = [...(DB.servicos || [])].sort((a, b) => b.id - a.id);
 dadosEstoque = [...(DB.estoque || [])].sort((a, b) => (a.item || '').localeCompare(b.item || ''));
 dadosGastos = [...(DB.gastos || [])].sort((a, b) => b.id - a.id);
@@ -1614,7 +1946,7 @@ cntPed.todos++;
 if (cntPed[st] !== undefined) cntPed[st]++;
 }
 if (ehPedido && filtroPedidoAtual !== 'todos' && st !== filtroPedidoAtual) return;
-let vD = p.total - p.pago;
+let vD = Math.max(0, (p.total||0) - (p.pago||0));
 let iS = '';
 let eF = [p.endereco, p.numero, p.complemento, p.cidade].filter(Boolean).join(', ');
 if (eF) iS = `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(eF)}" target="_blank" style="display:inline-block; font-size:11px; color:var(--cyan); margin-top:5px; text-decoration:none; padding:4px 8px; background:rgba(90,200,250,0.1); border-radius:4px; border:1px solid rgba(90,200,250,0.2);"><i class="fas fa-map-marked-alt"></i> ${esc(eF)} (Abrir GPS)</a>`;
@@ -1623,6 +1955,7 @@ if (p.pago_entrada > 0) dPg += `<br>• Entr: R$ ${formatMoeda(p.pago_entrada)} 
 if (p.pago_parcela1 > 0) dPg += `<br>• P1: R$ ${formatMoeda(p.pago_parcela1)} (${formatarDataBR(p.data_parcela1) || '-'})`;
 if (p.pago_parcela2 > 0) dPg += `<br>• P2: R$ ${formatMoeda(p.pago_parcela2)} (${formatarDataBR(p.data_parcela2) || '-'})`;
 if (p.pago_parcela3 > 0) dPg += `<br>• P3: R$ ${formatMoeda(p.pago_parcela3)} (${formatarDataBR(p.data_parcela3) || '-'})`;
+(p.parcelas_receber || []).forEach(x => { dPg += `<br>• Parc ${x.num}: R$ ${formatMoeda(x.valor)} (Venc: ${formatarDataBR(x.venc)}) ${x.recebido ? '✅' : '⏳'}`; });
 if (dPg !== '') iS += `<div style="font-size:10px;color:#aaa;margin-top:5px;padding:5px;background:rgba(0,0,0,.2);border-radius:4px"><b>Pagamentos:</b>${dPg}</div>`;
 let fotosHtml = '';
 if (p.fotos && p.fotos.length > 0) {
@@ -1658,10 +1991,11 @@ dadosEstoque.forEach(e => {
 if ((e.item || '').toLowerCase().includes(t)) {
 let lH = e.localizacao ? `<span style="font-size:10px; color:#888; display:block;"><i class="fas fa-map-pin"></i> Loc: ${esc(e.localizacao)}</span>` : '';
 let linkH = e.link ? `<a href="${esc(e.link)}" target="_blank" style="color:var(--cyan); text-decoration:none; font-size:11px; display:inline-block; margin-top:5px; background:rgba(90,200,250,0.1); padding:4px 8px; border-radius:4px;"><i class="fas fa-external-link-alt"></i> Ver Produto</a>` : '';
-if (dE) dE.innerHTML += `<div class="item-card" style="border-left-color:var(--orange)"><div class="card-header"><h4 onclick="editarEstoque(${e.id})">${esc(e.item)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('estoque', ${e.id})"></i></div>${lH}${linkH}<div class="info-linha"><span>Qtd: <b>${e.quantidade} UN</b></span> | <span>Venda: <b style="color:var(--green)">R$ ${formatMoeda(e.valor_venda)}</b></span> | <span>Subtotal: <b style="color:var(--cyan)">R$ ${formatMoeda((parseInt(e.quantidade) || 0) * (parseFloat(e.valor_venda) || 0))}</b></span></div></div>`;
+if (dE) dE.innerHTML += `<div class="item-card" style="border-left-color:var(--orange)"><div class="card-header"><h4 onclick="editarEstoque(${e.id})">${esc(e.item)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('estoque', ${e.id})"></i></div>${lH}${linkH}<div class="info-linha"><span>Qtd: <b style="color:${(e.minimo>0&&(parseInt(e.quantidade)||0)<=e.minimo)?'var(--red)':'inherit'}">${e.quantidade} UN</b>${(e.minimo>0&&(parseInt(e.quantidade)||0)<=e.minimo)?' <span class="badge-urgencia" style="color:var(--red);border:1px solid var(--red)">⚠️ ESTOQUE BAIXO (mín. '+e.minimo+')</span>':''}</span> | <span>Venda: <b style="color:var(--green)">R$ ${formatMoeda(e.valor_venda)}</b></span> | <span>Subtotal: <b style="color:var(--cyan)">R$ ${formatMoeda((parseInt(e.quantidade) || 0) * (parseFloat(e.valor_venda) || 0))}</b></span></div></div>`;
 }
 });
 renderizarListaGastos(t);
+renderizarListaClientes(t);
 dadosCatalogo.forEach(c => {
 if ((c.nome || '').toLowerCase().includes(t)) {
 if (dC) dC.innerHTML += `<div class="item-card" style="border-left-color:var(--cyan)"><div class="card-header"><h4 onclick="editarServicoCatalogo(${c.id})">${esc(c.nome)}</h4><i class="fas fa-trash btn-acao-card" style="color:var(--red)" onclick="excluirRegistro('catalogo_servicos', ${c.id})"></i></div><div class="info-linha"><span>Preço Base Mão de Obra: <b style="color:var(--cyan)">R$ ${formatMoeda(c.preco)}</b></span></div></div>`;
@@ -1707,6 +2041,38 @@ if (dL) dL.innerHTML += `<div class="item-card" style="border-left-color:${color
 });
 renderizarAPagar();
 renderizarResumoEstoque();
+function atualizarAlertasHome() {
+  const el = document.getElementById('home_alertas');
+  if (!el) return;
+  const hj = hojeLocal();
+  const lim = new Date(); lim.setDate(lim.getDate() + 7);
+  const l7 = lim.getFullYear() + '-' + String(lim.getMonth() + 1).padStart(2, '0') + '-' + String(lim.getDate()).padStart(2, '0');
+  let venc = 0, prox = 0, vV = 0, vP = 0;
+  (dadosAPagar || []).forEach(a => (a.parcelas || []).forEach(p => {
+    if (p.pago || !p.venc) return;
+    const v = parseFloat(p.valor) || 0;
+    if (p.venc < hj) { venc++; vV += v; }
+    else if (p.venc <= l7) { prox++; vP += v; }
+  }));
+  const atras = (dadosPedidos || []).filter(p => p.tipo === 'compromisso' && p.status !== 'concluido' && p.data && p.data < hj).length;
+  const caixa = (cor, txt) => `<div style="background:${cor}15;border:1px solid ${cor};border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;font-weight:bold;color:${cor}">${txt}</div>`;
+  let rv = 0, rvV = 0, rp = 0, rpV = 0, rmV = 0;
+  (dadosPedidos || []).forEach(p => { if (p.tipo !== 'servico') return; (p.parcelas_receber || []).forEach(x => { if (x.recebido || !x.venc) return; const v = parseFloat(x.valor) || 0; if (x.venc < hj) { rv++; rvV += v; } else if (x.venc <= l7) { rp++; rpV += v; } if (x.venc.slice(0, 7) === hj.slice(0, 7)) rmV += v; }); });
+  const baixo = (dadosEstoque || []).filter(e => (e.minimo || 0) > 0 && (parseInt(e.quantidade) || 0) <= e.minimo).length;
+  const abertos = (dadosPedidos || []).filter(p => p.tipo === 'servico' && p.status !== 'concluido').length;
+  let h = '';
+  if (baixo) h += caixa('#ff9f0a', `📦 ${baixo} item(ns) com estoque baixo`);
+  if (rv) h += caixa('#ff453a', `💸 ${rv} parcela(s) a receber ATRASADA(S): R$ ${formatMoeda(rvV)}`);
+  if (rp) h += caixa('#30d158', `💰 ${rp} parcela(s) a receber nos próximos 7 dias: R$ ${formatMoeda(rpV)}`);
+  if (rmV > 0) h += caixa('#5ac8fa', `📆 Ainda a receber neste mês: R$ ${formatMoeda(rmV)}`);
+  if (abertos) h += caixa('#0a84ff', `🛠️ ${abertos} pedido(s) em aberto`);
+  if (venc) h += caixa('#ff453a', `⚠️ ${venc} parcela(s) vencida(s): R$ ${formatMoeda(vV)}`);
+  if (prox) h += caixa('#ff9f0a', `⏰ ${prox} parcela(s) vencem em 7 dias: R$ ${formatMoeda(vP)}`);
+  if (atras) h += caixa('#af52de', `📅 ${atras} compromisso(s) atrasado(s) na Agenda`);
+  el.innerHTML = h;
+  atualizarListaClientes();
+}
+atualizarAlertasHome();
 renderizarGrafico();
 }
 // ============ AGENDA (URGÊNCIA + FILTROS + ORDENAÇÃO) ============
@@ -2009,7 +2375,7 @@ rahJ91ZuNL8Y2px8iYciYeHN8sfSh5eXH8();
 renderParcelasAPagar();
 calcularRestanteAPagar();
 }
-function rahJ91ZuNL8Y2px8iYciYeHN8sfSh5eXH8() {
+function renderHistoricoAPagar() {
 const c = document.getElementById('ap_historico_container');
 if (!c) return;
 if (pagamentosTempAPagar.length === 0) {
@@ -2045,6 +2411,7 @@ if (totalDescontos > 0) resumoHTML += `<div style="display:flex; justify-content
 resumoHTML += '</div>';
 c.innerHTML = html + resumoHTML;
 }
+function rahJ91ZuNL8Y2px8iYciYeHN8sfSh5eXH8() { renderHistoricoAPagar(); }  
 // ============ PARCELAMENTO A PAGAR ============
 function addMesesISO(iso, n) {
 const [y, m, d] = iso.split('-').map(Number);
@@ -2243,7 +2610,7 @@ histH = '<p style="text-align:center; color:#888; padding:15px; font-style:itali
 const aI = document.getElementById('area-impressao');
 aI.innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:14px; max-width:780px; margin:0 auto; box-sizing:border-box;"><div style="border:3px double #000; padding:14px;"><table style="width:100%; border-bottom:2px solid #000; padding-bottom:15px; margin-bottom:20px;"><tr><td style="width:25%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:50%; text-align:center; vertical-align:middle;"><h2 style="margin:0; font-size:22px; text-transform:uppercase;">${esc(eN)}</h2><p style="margin:5px 0 0 0; font-size:12px; color:#444;">${esc(eD)}${eT ? '<br>📞 ' + esc(eT) : ''}</p></td><td style="width:25%; text-align:right; vertical-align:middle; font-size:12px;"><strong style="font-size:14px; display:block;">RECIBO A PAGAR</strong><span style="color:#555;">Nº ${numRecibo}</span><br><span style="color:#555;">Emissão: ${dHj}</span><br><span style="color:#555;">Hora: ${hHj}</span></td></tr></table><div style="background:${statusColor}15; border:2px solid ${statusColor}; border-radius:8px; padding:15px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;"><div><span style="font-size:11px; color:#555; text-transform:uppercase; font-weight:bold;">Status da Conta</span><br><strong style="font-size:22px; color:${statusColor};">${status}</strong></div><div style="text-align:right;"><span style="font-size:11px; color:#555; text-transform:uppercase; font-weight:bold;">Tipo</span><br><strong style="font-size:16px; color:#000;">${tipoLabel}</strong></div></div><div style="background:#f9f9f9; border:1px solid #ddd; border-radius:6px; padding:15px; margin-bottom:20px;"><h3 style="margin:0 0 10px 0; font-size:14px; color:#333; text-transform:uppercase; border-bottom:1px solid #ccc; padding-bottom:5px;">📋 Dados do Credor / Beneficiário</h3><table style="width:100%; font-size:13px; line-height:1.8;"><tr><td style="width:30%; color:#555; font-weight:bold;">Nome:</td><td style="font-size:16px; font-weight:bold; color:#000;">${esc(a.nome) || '-'}</td></tr><tr><td style="color:#555; font-weight:bold;">Descrição:</td><td>${esc(a.descricao) || '-'}</td></tr><tr><td style="color:#555; font-weight:bold;">Data de Criação:</td><td>${formatarDataBR(a.data_criacao) || '-'}</td></tr><tr><td style="color:#555; font-weight:bold;">Data de Vencimento:</td><td style="font-weight:bold; color:${status === 'VENCIDO' ? '#ff453a' : '#000'};">${formatarDataBR(a.data_vencimento) || 'Sem vencimento'} ${status === 'VENCIDO' ? ' ⚠️ VENCIDO' : ''}</td></tr></table></div><div style="background:#fff; border:2px solid #000; border-radius:8px; padding:20px; margin-bottom:20px;"><h3 style="margin:0 0 15px 0; font-size:14px; color:#333; text-transform:uppercase; text-align:center; border-bottom:1px solid #ccc; padding-bottom:8px;">💰 Resumo Financeiro</h3><table style="width:100%; font-size:14px;"><tr style="border-bottom:1px dashed #ccc;"><td style="padding:10px; color:#555;">Valor Total da Conta:</td><td style="padding:10px; text-align:right; font-weight:bold; font-size:16px;">R$ ${formatMoeda(a.valor_total)}</td></tr><tr style="border-bottom:1px dashed #ccc; background:#f1f8f1;"><td style="padding:10px; color:green; font-weight:bold;">(-) Total Pago:</td><td style="padding:10px; text-align:right; font-weight:bold; font-size:16px; color:green;">R$ ${formatMoeda(pagos)}</td></tr>${descontos > 0 ? `<tr style="border-bottom:1px dashed #ccc; background:#fff5f5;"><td style="padding:10px; color:#ff453a; font-weight:bold;">(-) Total Descontos (Faltas):</td><td style="padding:10px; text-align:right; font-weight:bold; font-size:16px; color:#ff453a;">- R$ ${formatMoeda(descontos)}</td></tr>` : ''}<tr style="background:${rest > 0 ? '#fff5f5' : '#f1f8f1'};"><td style="padding:12px; color:${rest > 0 ? '#ff453a' : '#30d158'}; font-weight:bold; font-size:15px;">${rest > 0 ? '(=) RESTANTE A PAGAR:' : '(=) QUITADO'}</td><td style="padding:12px; text-align:right; font-weight:bold; font-size:18px; color:${rest > 0 ? '#ff453a' : '#30d158'};">R$ ${formatMoeda(rest)}</td></tr></table></div><div style="margin-bottom:20px;"><h3 style="font-size:14px; color:#333; text-transform:uppercase; border-bottom:2px solid #000; padding-bottom:5px; margin-bottom:10px;">📜 Histórico de Pagamentos / Adiantamentos</h3>${histH}</div>${a.observacoes ? `<div style="background:#fffbe6; border-left:4px solid #ff9f0a; padding:12px; border-radius:4px; margin-bottom:20px;"><strong style="font-size:12px; color:#b45309; text-transform:uppercase;">📝 Observações:</strong><p style="margin:5px 0 0 0; font-size:13px; color:#333; line-height:1.5;">${esc(a.observacoes).replace(/\n/g, '<br>')}</p></div>` : ''}<div style="margin-top:22px; display:flex; justify-content:space-around; gap:20px;"><div style="flex:1; text-align:center;">${c.assinatura ? `<img src="${c.assinatura}" style="max-height:60px;max-width:200px;object-fit:contain;display:block;margin:0 auto -6px;">` : ''}<div style="border-top:1px solid #000; padding-top:8px; font-size:12px; color:#333;"><strong>${esc(c.responsavel || eN)}</strong><br><span style="font-size:10px; color:#555;">Emitente${c.cargo ? ' • ' + esc(c.cargo) : ''}</span></div></div><div style="flex:1; text-align:center;"><div style="border-top:1px solid #000; padding-top:8px; font-size:12px; color:#333;"><strong>${esc(a.nome)}</strong><br><span style="font-size:10px; color:#555;">Beneficiário / Credor</span></div></div></div><div style="margin-top:30px; padding-top:15px; border-top:1px dashed #999; text-align:center; font-size:10px; color:#666;">${eP ? '<strong>Chave PIX:</strong> ' + esc(eP) + '<br>' : ''}Documento gerado automaticamente pelo sistema <strong>${esc(eN)}</strong> em ${dHj} às ${hHj}.<br>Este recibo é válido como comprovante de dívida/acordo entre as partes.</div></div></div>`;
 ajustarUmaPagina(aI);
-setTimeout(() => window.print(), 300);
+imprimirComNome('Recibo_' + (a.nome || 'conta'));
 }
 function enviarWhatsAppAPagar() {
 const idA = document.getElementById('ap_id').value;
@@ -2349,10 +2716,7 @@ if (!val || val <= 0) return;
 let d = dt || dataPedido;
 if (d.split('-')[1] === mA && d.split('-')[0] === yA) { totalRecebidoMes += val; }
 };
-checkPgto(p.pago_entrada, p.data_entrada);
-checkPgto(p.pago_parcela1, p.data_parcela1);
-checkPgto(p.pago_parcela2, p.data_parcela2);
-checkPgto(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => checkPgto(r.valor, r.data));
 });
 let pagosAPagarMes = 0;
 dadosAPagar.forEach(a => (a.pagamentos || []).forEach(p => {
@@ -2378,10 +2742,7 @@ const addDia = (v, dt) => {
 let dFull = dt || p.data;
 if (v > 0 && dFull.split('-')[1] === mA && dFull.split('-')[0] === yA) { diasComMovimento.add(dFull.split('-')[2]); }
 };
-addDia(p.pago_entrada, p.data_entrada);
-addDia(p.pago_parcela1, p.data_parcela1);
-addDia(p.pago_parcela2, p.data_parcela2);
-addDia(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => addDia(r.valor, r.data));
 });
 let d = [...diasComMovimento].sort();
 if (d.length === 0) { let dA = hojeLocal().split('-')[2]; d = ['01', dA]; }
@@ -2394,10 +2755,7 @@ const ck = (v, dt) => {
 let dFull = dt || p.data;
 if (v > 0 && dFull.split('-')[1] === mA && dFull.split('-')[0] === yA && dFull.split('-')[2] === di) somaDia += v;
 };
-ck(p.pago_entrada, p.data_entrada);
-ck(p.pago_parcela1, p.data_parcela1);
-ck(p.pago_parcela2, p.data_parcela2);
-ck(p.pago_parcela3, p.data_parcela3);
+listaRecebimentos(p).forEach(r => ck(r.valor, r.data));
 });
 return somaDia;
 });
@@ -2462,7 +2820,7 @@ let e = parseFloat(document.getElementById('f_entrada').value) || 0;
 let p1 = parseFloat(document.getElementById('f_parcela1').value) || 0;
 let p2 = parseFloat(document.getElementById('f_parcela2').value) || 0;
 let p3 = parseFloat(document.getElementById('f_parcela3').value) || 0;
-document.getElementById('f_pago').value = (e + p1 + p2 + p3).toFixed(2);
+document.getElementById('f_pago').value = (e + p1 + p2 + p3 + recebidoParcelasTemp()).toFixed(2);
 }
 function fecharModais() {
 document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
@@ -2574,6 +2932,9 @@ document.getElementById('g_ocr_chips').innerHTML = '';
 esconderStatusOCR();
 renderReciboGasto();
 document.getElementById('modalGastos').style.display = 'flex';
+} else if (telaAtiva === 'tela_clientes') {
+['cl_id', 'cl_nome', 'cl_tel', 'cl_end', 'cl_num', 'cl_comp', 'cl_cidade', 'cl_obs'].forEach(i => { document.getElementById(i).value = ''; });
+document.getElementById('modalClientes').style.display = 'flex';
 } else if (telaAtiva === 'tela_servicos') {
 document.getElementById('sc_id').value = "";
 document.querySelectorAll('#modalServicosCatalogo input').forEach(i => i.value = '');
@@ -2599,6 +2960,8 @@ else document.getElementById('f_tipo').value = 'servico';
 ajustarCamposModal();
 itensNoPedido = [];
 fotosTempPedido = [];
+parcelasReceberTemp = [];
+renderParcelasReceber();
 renderizarItensPedido();
 renderizarFotosPedido();
 document.getElementById('modalPedido').style.display = 'flex';
@@ -2661,10 +3024,13 @@ let pag = parseFloat(document.getElementById('f_pago').value) || 0;
 let dif = tot - pag;
 if (dif > 0.01 && confirm("Há R$ " + formatMoeda(dif) + " em aberto. Lançar como PAGO hoje ao concluir?")) {
 let hj = hojeLocal();
+parcelasReceberTemp.forEach(x => { if (!x.recebido) { x.recebido = true; x.data_receb = hj; } });
+somarPagamentos();
+dif = tot - (parseFloat(document.getElementById('f_pago').value) || 0);
 let p1 = parseFloat(document.getElementById('f_parcela1').value) || 0;
 let p2 = parseFloat(document.getElementById('f_parcela2').value) || 0;
 let p3 = parseFloat(document.getElementById('f_parcela3').value) || 0;
-if (p1 === 0) { document.getElementById('f_parcela1').value = dif.toFixed(2); document.getElementById('f_parcela1_data').value = hj; }
+if (dif <= 0.01) { } else if (p1 === 0) { document.getElementById('f_parcela1').value = dif.toFixed(2); document.getElementById('f_parcela1_data').value = hj; }
 else if (p2 === 0) { document.getElementById('f_parcela2').value = dif.toFixed(2); document.getElementById('f_parcela2_data').value = hj; }
 else { document.getElementById('f_parcela3').value = (p3 + dif).toFixed(2); document.getElementById('f_parcela3_data').value = hj; }
 somarPagamentos();
@@ -2700,9 +3066,11 @@ if (prod) prod.quantidade = Math.max(0, (parseInt(prod.quantidade) || 0) - parse
 const o = {
 id: idAtual || generateID(),
 cliente: document.getElementById('f_cliente').value,
+cliente_id: garantirCliente(document.getElementById('f_cliente').value, document.getElementById('f_endereco').value, document.getElementById('f_numero').value, document.getElementById('f_complemento').value, document.getElementById('f_cidade').value),
 servico: document.getElementById('f_servico').value,
 itens_usados: itensNoPedido,
 fotos: [...fotosTempPedido],
+parcelas_receber: parcelasReceberTemp,
 total_base: parseFloat(document.getElementById('f_total_base').value) || 0,
 multiplicador: parseFloat(document.getElementById('f_multiplicador').value) || 1,
 total: parseFloat(document.getElementById('f_total').value) || 0,
@@ -2761,6 +3129,8 @@ ajustarCamposModal();
 if (p.status) document.getElementById('f_status').value = p.status;
 itensNoPedido = p.itens_usados || [];
 fotosTempPedido = p.fotos ? [...p.fotos] : [];
+parcelasReceberTemp = JSON.parse(JSON.stringify(p.parcelas_receber || []));
+renderParcelasReceber();
 renderizarItensPedido();
 renderizarFotosPedido();
 document.getElementById('btn_duplicar_pedido').style.display = 'block';
@@ -2789,6 +3159,7 @@ let totalAgenda = itensNaAgenda.reduce((acc, i) => acc + (i.qtd * i.valor), 0);
 const o = {
 id: idAtual || generateID(),
 cliente: document.getElementById('a_cliente').value,
+cliente_id: garantirCliente(document.getElementById('a_cliente').value, document.getElementById('a_endereco').value, document.getElementById('a_numero').value, document.getElementById('a_complemento').value, document.getElementById('a_cidade').value),
 servico: document.getElementById('a_servico').value,
 itens_usados: itensNaAgenda,
 total: totalAgenda, total_base: totalAgenda, multiplicador: 1, pago: 0, pago_entrada: 0, data_entrada: '',
@@ -2829,16 +3200,7 @@ let ic = i.tipo_item === 'servico' ? '<i class="fas fa-tools" style="color:var(-
 return `<div class="item-selecionado"><span style="display:flex;align-items:center">${ic}<div>${i.qtd}x ${esc(i.item)}<br><b style="color:var(--green)">R$ ${formatMoeda(i.qtd * i.valor)}</b></div></span><div style="display:flex; gap:15px;"><i class="fas fa-edit" style="color:var(--blue);cursor:pointer" onclick="editarItemAgenda(${idx})"></i><i class="fas fa-trash" style="color:var(--red);cursor:pointer" onclick="removerItemAgenda(${idx})"></i></div></div>`;
 }).join('');
 }
-function editarItemAgenda(idx) {
-let i = itensNaAgenda[idx];
-let novaQtd = prompt(`Editar Quantidade de "${i.item}":`, i.qtd);
-if (novaQtd === null) return;
-let novoValor = prompt(`Editar Valor Unitário de "${i.item}":`, i.valor);
-if (novoValor === null) return;
-i.qtd = parseInt(novaQtd) || 1;
-i.valor = parseFloat(novoValor) || 0;
-renderizarItensAgenda();
-}
+function editarItemAgenda(idx) { abrirEditarItem(itensNaAgenda[idx], false, renderizarItensAgenda); }
 function removerItemAgenda(idx) {
 itensNaAgenda.splice(idx, 1);
 renderizarItensAgenda();
@@ -2892,7 +3254,7 @@ if (p.tipo === 'orcamento') {
 iP = '';
 obsFooter = `<div style="margin-top:20px; padding:15px; background:#f9f9f9; border-left:4px solid #5ac8fa; border-radius:4px; font-size:13px; color:#333; line-height:1.6;"><strong style="font-size:14px; color:#000;">Observações Importantes:</strong><br>• Neste valor estão inclusos: todos os materiais descritos, fabricação sob medida, frete e mão de obra de montagem no local.<br>• Limpeza pós-obra e regulagem fina das portas e gavetas já contempladas.<br>• Validade deste orçamento: 15 dias.<br><br><em>Fico à inteira disposição para esclarecer qualquer dúvida ou ajustarmos os detalhes.</em></div>`;
 } else {
-let vD = p.total - p.pago;
+let vD = Math.max(0, (p.total||0) - (p.pago||0));
 if (vD <= 0) iP = `<strong style="color:green;font-size:16px;">TOTALMENTE PAGO</strong>`;
 else {
 iP = `Meios de Pagamento: Dinheiro ou Pix.<br><strong>Chave PIX:</strong> ${esc(eP)}`;
@@ -2903,6 +3265,7 @@ if (p.pago_entrada > 0) dPg += `• Entrada: R$ ${formatMoeda(p.pago_entrada)} (
 if (p.pago_parcela1 > 0) dPg += `• Parcela 1: R$ ${formatMoeda(p.pago_parcela1)} (Venc: ${formatarDataBR(p.data_parcela1) || '-'})<br>`;
 if (p.pago_parcela2 > 0) dPg += `• Parcela 2: R$ ${formatMoeda(p.pago_parcela2)} (Venc: ${formatarDataBR(p.data_parcela2) || '-'})<br>`;
 if (p.pago_parcela3 > 0) dPg += `• Parcela 3: R$ ${formatMoeda(p.pago_parcela3)} (Venc: ${formatarDataBR(p.data_parcela3) || '-'})<br>`;
+(p.parcelas_receber || []).forEach(x => { dPg += `• Parcela ${x.num}: R$ ${formatMoeda(x.valor)} (Venc: ${formatarDataBR(x.venc)})${x.recebido ? ' — RECEBIDA' : ''}<br>`; });
 if (dPg !== '') iP += `<br><br><strong>Desdobramento:</strong><br>${dPg}`;
 obsFooter = "";
 }
@@ -2915,7 +3278,7 @@ fotosHtml += '</div></div>';
 }
 const aI = document.getElementById('area-impressao');
 aI.innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:30px; max-width:800px; margin:0 auto; box-sizing:border-box; background:white;"><table style="width:100%; border-bottom:3px solid #000; padding-bottom:15px; margin-bottom:25px;"><tr><td style="width:25%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:50%; text-align:center; vertical-align:middle;"><h1 style="margin:0; font-size:24px; text-transform:uppercase; color:#000;">${esc(eN)}</h1><p style="margin:5px 0 0 0; font-size:13px; color:#444;">${esc(eD)}<br>📞 ${esc(eT)} ${c.chave_pix ? ' | PIX: ' + esc(c.chave_pix) : ''}</p></td><td style="width:25%; text-align:right; vertical-align:middle;"><strong style="font-size:16px; color:#000;">${tD}</strong><br><span style="color:#555; font-size:12px;">Data: ${dHj}</span><br><span style="color:#555; font-size:12px;">Cliente: ${esc(p.cliente) || 'Consumidor Final'}</span></td></tr></table><div style="background:#f9f9f9; padding:15px; border:1px solid #ddd; border-radius:8px; margin-bottom:20px; font-size:14px;"><strong style="font-size:15px; color:#000;"> Cliente:</strong> ${esc(p.cliente) || 'Consumidor Final'}<br>${eC ? `<strong style="color:#555;"> Endereço:</strong> ${esc(eC)}<br>` : ''}${p.cidade ? `<strong style="color:#555;">🏙️ Cidade:</strong> ${esc(p.cidade)}<br>` : ''}${p.lembrete ? `<strong style="color:#555;">📝 Observação:</strong> ${esc(p.lembrete)}` : ''}</div>${secaoDescricaoIA}<table style="width:100%; border-collapse:collapse; margin-bottom:25px; font-size:14px;"><thead><tr style="background:#e0e0e0; border-bottom:2px solid #000;">${tHead}</tr></thead><tbody>${lT}</tbody></table>${fotosHtml}<div style="display:flex; justify-content:space-between; border-top:3px solid #000; padding-top:20px; align-items:flex-start;"><div style="width:55%; font-size:13px; color:#333; line-height:1.5;">${iP ? `<strong style="font-size:14px;">💰 Informações de Pagamento:</strong><br>${iP}` : ''}</div><div style="width:40%; text-align:right;"><div style="background:#f9f9f9; border:2px solid #000; border-radius:8px; padding:15px 20px;"><span style="font-size:12px; color:#555; text-transform:uppercase;">Total Geral</span><br><h2 style="margin:5px 0 0 0; font-size:26px; color:#000;">R$ ${formatMoeda(p.total)}</h2></div>${restaBox}</div></div>${obsFooter}${blocoAssinatura(c)}<div style="margin-top:40px; padding-top:15px; border-top:2px dashed #999; text-align:center; font-size:10px; color:#666;">Documento gerado automaticamente pelo sistema <strong>${esc(eN)}</strong><br>Emitido em ${dHj} às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div></div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome((p.tipo === 'orcamento' ? 'Orcamento_' : 'Pedido_') + (p.cliente || 'cliente'));
 }
 function enviarWhatsAppPedido() {
 const idA = document.getElementById('f_id').value;
@@ -2947,13 +3310,14 @@ else txt += `- Mão de Obra / Serviço\n`;
 }
 txt += `--------------------------------------\n*TOTAL GERAL: R$ ${formatMoeda(p.total)}*\n--------------------------------------\n`;
 if (p.tipo !== 'orcamento') {
-let vD = p.total - p.pago;
+let vD = Math.max(0, (p.total||0) - (p.pago||0));
 if (p.pago > 0) txt += `*Valor Recebido:* R$ ${formatMoeda(p.pago)}\n`;
 let dPg = '';
 if (p.pago_entrada > 0) dPg += `   • Entrada: R$ ${formatMoeda(p.pago_entrada)} (${formatarDataBR(p.data_entrada) || '-'})\n`;
 if (p.pago_parcela1 > 0) dPg += `   • Parcela 1: R$ ${formatMoeda(p.pago_parcela1)} (${formatarDataBR(p.data_parcela1) || '-'})\n`;
 if (p.pago_parcela2 > 0) dPg += `   • Parcela 2: R$ ${formatMoeda(p.pago_parcela2)} (${formatarDataBR(p.data_parcela2) || '-'})\n`;
 if (p.pago_parcela3 > 0) dPg += `   • Parcela 3: R$ ${formatMoeda(p.pago_parcela3)} (${formatarDataBR(p.data_parcela3) || '-'})\n`;
+(p.parcelas_receber || []).forEach(x => { dPg += `   • Parcela ${x.num}: R$ ${formatMoeda(x.valor)} (Venc: ${formatarDataBR(x.venc)})${x.recebido ? ' ✅ recebida' : ''}\n`; });
 if (dPg !== '') txt += `\n*Desdobramento:*\n${dPg}`;
 if (vD > 0) {
 txt += `*Resta Pagar:* R$ ${formatMoeda(vD)}\n`;
@@ -2966,7 +3330,7 @@ txt += `\n_Orçamento sujeito a validade e aprovação. Valores incluem material
 }
 if (p.fotos && p.fotos.length > 0) txt += `\n📸 *${p.fotos.length} foto(s) anexada(s) - envie em seguida*\n`;
 txt += `\nObrigado pela preferência!`;
-window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+window.open(urlWhats(telefoneClientePedido(p), txt), '_blank');
 }
 // ============ COMPRAS ============
 function adicionarItemCompraUI() {
@@ -2994,19 +3358,7 @@ document.getElementById('c_item_nome').value = "";
 document.getElementById('c_item_qtd').value = "1";
 document.getElementById('c_item_valor').value = "";
 }
-function editarItemCompraLista(idx) {
-let i = itensCompraAtual[idx];
-let n = prompt("Editar Nome do Item:", i.item);
-if (n === null) return;
-let q = prompt(`Editar Quantidade de "${n}":`, i.qtd);
-if (q === null) return;
-let v = prompt(`Editar Valor Unitário de "${n}":`, i.valor);
-if (v === null) return;
-i.item = n;
-i.qtd = parseInt(q) || 1;
-i.valor = parseFloat(v) || 0;
-renderizarItensCompra();
-}
+function editarItemCompraLista(idx) { abrirEditarItem(itensCompraAtual[idx], true, renderizarItensCompra); }
 function removerItemCompra(idx) {
 const i = itensCompraAtual[idx];
 if (i.id_referencia && !i.estoque_pendente) {
@@ -3083,7 +3435,7 @@ const eM = DB.config.nome || "Minha Empresa";
 const logoH = DB.config.logo ? `<img src="${DB.config.logo}" style="max-height:60px; max-width:120px; object-fit:contain;">` : '';
 let lH = itensCompraAtual.map((i, idx) => `<tr><td style="padding:10px; border-bottom:1px solid #ddd; text-align:center; width:5%;">${idx + 1}</td><td style="padding:10px; border-bottom:1px solid #ddd;">${esc(i.item)}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:center; width:10%; font-weight:bold;">${i.qtd}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:right; width:15%;">R$ ${formatMoeda(i.valor)}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:right; width:15%; font-weight:bold;">R$ ${formatMoeda(i.qtd * i.valor)}</td></tr>`).join('');
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:20px; max-width:800px; margin:0 auto;"><table style="width:100%; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;"><tr><td style="width:20%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:60%; text-align:center; vertical-align:middle;"><h2 style="margin:0; font-size:22px; text-transform:uppercase;">Lista de Compras</h2><p style="margin:5px 0 0 0; font-size:14px; color:#555;">${esc(eM)}</p></td><td style="width:20%; text-align:right; vertical-align:middle;"><span style="font-size:13px; color:#555;">Data: <strong>${dT}</strong></span></td></tr></table><div style="background:#f1f3f5; padding:15px; border-left:4px solid #ff2d55; border-radius:4px; margin-bottom:25px; font-size:15px;"><strong>Referência / Cliente / Projeto:</strong> ${esc(cL)}</div><table style="width:100%; border-collapse:collapse; margin-bottom:30px; font-size:14px;"><thead><tr style="background:#e9ecef; border-bottom:2px solid #333;"><th style="padding:12px 10px; text-align:center;">#</th><th style="padding:12px 10px; text-align:left;">Descrição do Item</th><th style="padding:12px 10px; text-align:center;">Qtd</th><th style="padding:12px 10px; text-align:right;">V. Unit.</th><th style="padding:12px 10px; text-align:right;">Subtotal</th></tr></thead><tbody>${lH}</tbody></table><div style="display:flex; justify-content:flex-end;"><div style="background:#f8f9fa; border:1px solid #ccc; border-radius:8px; padding:15px 30px; text-align:right; min-width:250px;"><span style="font-size:14px; color:#555; text-transform:uppercase;">Total Previsto</span><br><strong style="font-size:24px; color:#ff2d55;">R$ ${tL}</strong></div></div><div style="margin-top:50px; text-align:center; font-size:12px; color:#888; border-top:1px dashed #ccc; padding-top:15px;">Documento auxiliar interno para conferência e compra de materiais.</div></div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome('Lista_Compras_' + cL);
 }
 // ============ ESTOQUE ============
 function salvarEstoque() {
@@ -3094,6 +3446,7 @@ item: document.getElementById('e_item').value,
 localizacao: document.getElementById('e_localizacao').value,
 link: document.getElementById('e_link').value,
 quantidade: parseInt(document.getElementById('e_qtd').value) || 0,
+minimo: parseInt(document.getElementById('e_min').value) || 0,
 valor_venda: parseFloat(document.getElementById('e_venda').value) || 0
 };
 if (document.getElementById('e_id').value) {
@@ -3110,6 +3463,7 @@ document.getElementById('e_item').value = e.item;
 document.getElementById('e_localizacao').value = e.localizacao || '';
 document.getElementById('e_link').value = e.link || '';
 document.getElementById('e_qtd').value = e.quantidade;
+document.getElementById('e_min').value = e.minimo || '';
 document.getElementById('e_venda').value = e.valor_venda;
 document.getElementById('modalEstoque').style.display = 'flex';
 }
@@ -3489,17 +3843,7 @@ document.getElementById('f_total_base').value = tb.toFixed(2);
 const mult = parseFloat(document.getElementById('f_multiplicador').value) || 1;
 document.getElementById('f_total').value = (tb * mult).toFixed(2);
 }
-function editarItemVenda(idx) {
-let i = itensNoPedido[idx];
-let novaQtd = prompt(`Editar Quantidade de "${i.item}":`, i.qtd);
-if (novaQtd === null) return;
-let novoValor = prompt(`Editar Valor Unitário de "${i.item}":`, i.valor);
-if (novoValor === null) return;
-i.qtd = parseInt(novaQtd) || 1;
-i.valor = parseFloat(novoValor) || 0;
-renderizarItensPedido();
-recalcularTotal();
-}
+function editarItemVenda(idx) { abrirEditarItem(itensNoPedido[idx], false, () => { renderizarItensPedido(); recalcularTotal(); }); }
 function renderizarItensPedido() {
 document.getElementById('container_itens_venda').innerHTML = itensNoPedido.map((i, idx) => {
 let ic = i.tipo_item === 'servico' ? '<i class="fas fa-tools" style="color:var(--cyan);margin-right:5px"></i>'
@@ -3561,79 +3905,79 @@ renderizarItensAgenda();
 document.getElementById('modalSeletorServico').style.display = 'none';
 }
 }
+function imprimirComNome(sugestao) {
+const nome = prompt('Nome do arquivo (PDF):', sugestao);
+if (nome === null) return; // cancelou
+const tituloOriginal = document.title;
+document.title = (nome.trim() || sugestao).replace(/[\\/:*?"<>|]/g, '-');
+const restaurar = () => { document.title = tituloOriginal; window.removeEventListener('afterprint', restaurar); };
+window.addEventListener('afterprint', restaurar);
+setTimeout(() => window.print(), 300);
+}  
 // ============ RELATÓRIOS ============
 function gerarRelatorio(tipo) {
 const mA = document.getElementById('filtro_mes').value;
 const yA = document.getElementById('filtro_ano').value;
 const eN = DB.config.nome || "Minha Empresa";
-let pF = [], gF = [], tT = "";
-let totalVendidoMes = 0;
-let totalRecebidoMes = 0;
-if (tipo === 'mensal') {
-gF = dadosGastos.filter(g => g.data && g.data.split('-')[1] === mA && g.data.split('-')[0] === yA);
-tT = `Relatório Financeiro de Caixa - Mês ${mA}/${yA}`;
+const mensal = tipo === 'mensal';
+const prefixo = mensal ? (yA + '-' + mA) : yA;
+const noPer = d => !!d && String(d).slice(0, prefixo.length) === prefixo;
+const tT = mensal ? `Relatório Financeiro de Caixa - Mês ${mA}/${yA}` : `Relatório Financeiro de Caixa - Ano ${yA}`;
+
+const recebimentosDe = p => {
+const r = [];
+const add = (rot, v, d) => { if (v > 0) r.push({ rot, valor: v, data: d || p.data || '' }); };
+add('Entrada', p.pago_entrada, p.data_entrada);
+add('Parcela 1', p.pago_parcela1, p.data_parcela1);
+add('Parcela 2', p.pago_parcela2, p.data_parcela2);
+add('Parcela 3', p.pago_parcela3, p.data_parcela3);
+(p.parcelas_receber || []).forEach(x => { if (x.recebido) add('Parcela ' + x.num, parseFloat(x.valor) || 0, x.data_receb || x.venc); });
+return r;
+};
+
+let totalVendido = 0, totalRecebido = 0;
+const linhasPed = [];
 dadosPedidos.forEach(p => {
 if (p.tipo !== 'servico') return;
-let teveMovimento = false;
-let d = p.data || '';
-if (d.split('-')[1] === mA && d.split('-')[0] === yA) { totalVendidoMes += (p.total || 0); teveMovimento = true; }
-const ckPg = (v, dt) => {
-let df = dt || d;
-if (v > 0 && df.split('-')[1] === mA && df.split('-')[0] === yA) { totalRecebidoMes += v; teveMovimento = true; }
-};
-ckPg(p.pago_entrada, p.data_entrada);
-ckPg(p.pago_parcela1, p.data_parcela1);
-ckPg(p.pago_parcela2, p.data_parcela2);
-ckPg(p.pago_parcela3, p.data_parcela3);
-if (teveMovimento) pF.push(p);
+const vendeu = noPer(p.data);
+const recs = recebimentosDe(p).filter(r => noPer(r.data));
+if (!vendeu && !recs.length) return;
+const recPer = recs.reduce((a, r) => a + r.valor, 0);
+if (vendeu) totalVendido += (p.total || 0);
+totalRecebido += recPer;
+linhasPed.push({ p, vendeu, recs, recPer });
 });
-} else {
-gF = dadosGastos.filter(g => g.data && g.data.split('-')[0] === yA);
-tT = `Relatório Financeiro de Caixa - Ano ${yA}`;
-dadosPedidos.forEach(p => {
-if (p.tipo !== 'servico') return;
-let teveMovimento = false;
-let d = p.data || '';
-if (d.split('-')[0] === yA) { totalVendidoMes += (p.total || 0); teveMovimento = true; }
-const ckPgA = (v, dt) => {
-let df = dt || d;
-if (v > 0 && df.split('-')[0] === yA) { totalRecebidoMes += v; teveMovimento = true; }
-};
-ckPgA(p.pago_entrada, p.data_entrada);
-ckPgA(p.pago_parcela1, p.data_parcela1);
-ckPgA(p.pago_parcela2, p.data_parcela2);
-ckPgA(p.pago_parcela3, p.data_parcela3);
-if (teveMovimento) pF.push(p);
+linhasPed.sort((a, b) => (a.p.data || '').localeCompare(b.p.data || ''));
+
+const despesas = [];
+dadosGastos.forEach(g => {
+if (noPer(g.data)) despesas.push({ data: g.data, desc: g.descricao, cat: (CAT_GASTOS[g.categoria || 'outros'] || CAT_GASTOS.outros).nome, valor: parseFloat(g.valor) || 0 });
 });
-}
-const tG = gF.reduce((a, b) => a + (b.valor || 0), 0);
-const sC = totalRecebidoMes - tG;
-let hP = pF.map(p => {
-let detPagamentos = '';
-const hl = (v, dt) => {
-if (v > 0) {
-let c = (tipo === 'mensal' && dt && dt.split('-')[1] === mA) ? 'background:#d4edda; font-weight:bold;' : '';
-return `<span style="${c}">R$ ${formatMoeda(v)} <i>(${formatarDataBR(dt)})</i></span><br>`;
-}
-return '';
-};
-if (p.pago_entrada > 0) detPagamentos += `<b>Entrada:</b> ${hl(p.pago_entrada, p.data_entrada)}`;
-if (p.pago_parcela1 > 0) detPagamentos += `<b>Parc 1:</b> ${hl(p.pago_parcela1, p.data_parcela1)}`;
-if (p.pago_parcela2 > 0) detPagamentos += `<b>Parc 2:</b> ${hl(p.pago_parcela2, p.data_parcela2)}`;
-if (p.pago_parcela3 > 0) detPagamentos += `<b>Parc 3:</b> ${hl(p.pago_parcela3, p.data_parcela3)}`;
-if (detPagamentos === '') {
-if (p.pago > 0) detPagamentos = `<i>Pgto Geral: R$ ${formatMoeda(p.pago)}</i>`;
-else detPagamentos = `<i>Sem pagamentos</i>`;
-}
-let infoCliente = `<strong style="font-size:14px;">${esc(p.cliente) || 'Cliente Padrão'}</strong><br>`;
-if (p.servico) infoCliente += `<span style="font-size:11px;color:#444"><b>Serviço:</b> ${esc(p.servico).split(' | ')[0]}</span>`;
-return `<tr> <td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;">${formatarDataBR(p.data)}<br><span style="font-size:9px; background:#ddd; padding:2px 4px; border-radius:4px;">${(p.status || '').toUpperCase()}</span></td> <td style="border:1px solid #ccc;padding:8px;vertical-align:top">${infoCliente}</td> <td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;line-height:1.4;">${detPagamentos}</td> <td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:12px;line-height:1.4;">Bruto: R$ ${formatMoeda(p.total)}<br><span style="color:green">Total Pago: R$ ${formatMoeda(p.pago)}</span></td> </tr>`;
+dadosAPagar.forEach(a => (a.pagamentos || []).forEach(pg => {
+if (pg.valor > 0 && pg.tipo !== 'desconto_falta' && noPer(pg.data)) despesas.push({ data: pg.data, desc: 'Pagamento: ' + (a.nome || '') + (pg.descricao ? ' (' + pg.descricao + ')' : ''), cat: 'A Pagar', valor: pg.valor });
+}));
+despesas.sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+
+const tG = despesas.reduce((a, b) => a + b.valor, 0);
+const sC = totalRecebido - tG;
+
+let hP = linhasPed.map(({ p, vendeu, recs, recPer }) => {
+const det = recs.map(r => `<b>${esc(r.rot)}:</b> R$ ${formatMoeda(r.valor)} <i>(${formatarDataBR(r.data)})</i><br>`).join('') || '<i>Sem recebimentos neste período</i>';
+let info = `<strong style="font-size:14px;">${esc(p.cliente) || 'Cliente Padrão'}</strong><br>`;
+if (p.servico) info += `<span style="font-size:11px;color:#444"><b>Serviço:</b> ${esc(p.servico).split(' | ')[0]}</span>`;
+const bruto = vendeu
+? `Bruto: R$ ${formatMoeda(p.total)}`
+: `<span style="color:#888">Pedido de ${formatarDataBR(p.data)} (R$ ${formatMoeda(p.total)})</span>`;
+return `<tr><td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;">${formatarDataBR(p.data)}<br><span style="font-size:9px;background:#ddd;padding:2px 4px;border-radius:4px;">${(p.status || '').toUpperCase()}</span></td><td style="border:1px solid #ccc;padding:8px;vertical-align:top">${info}</td><td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;line-height:1.4;">${det}</td><td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:12px;line-height:1.4;">${bruto}<br><span style="color:green">Recebido no período: R$ ${formatMoeda(recPer)}</span></td></tr>`;
 }).join('');
-let hG = gF.map(g => `<tr> <td style="border:1px solid #ccc;padding:8px">${formatarDataBR(g.data)}</td> <td style="border:1px solid #ccc;padding:8px">${esc(g.descricao)}</td> <td style="border:1px solid #ccc;padding:8px;font-size:11px;">${esc((CAT_GASTOS[g.categoria || 'outros'] || CAT_GASTOS.outros).nome)}</td> <td style="border:1px solid #ccc;padding:8px;font-weight:bold;color:red">R$ ${formatMoeda(g.valor)}</td> </tr>`).join('');
+
+let hG = despesas.map(g => `<tr><td style="border:1px solid #ccc;padding:8px">${formatarDataBR(g.data)}</td><td style="border:1px solid #ccc;padding:8px">${esc(g.desc)}</td><td style="border:1px solid #ccc;padding:8px;font-size:11px;">${esc(g.cat)}</td><td style="border:1px solid #ccc;padding:8px;font-weight:bold;color:red">R$ ${formatMoeda(g.valor)}</td></tr>`).join('');
+
 if (!hP) hP = `<tr><td colspan="4" style="text-align:center;padding:15px;color:#666">Nenhuma movimentação neste período.</td></tr>`;
 if (!hG) hG = `<tr><td colspan="4" style="text-align:center;padding:15px;color:#666">Nenhum gasto neste período.</td></tr>`;
-document.getElementById('area-impressao').innerHTML = ` <div style="font-family:'Segoe UI', sans-serif; color:#000; padding: 20px;"> <h1 style="text-align:center; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;"> ${esc(eN)}<br><small style="font-size:16px; color:#555;">${tT}</small> </h1> <div style="display:flex; justify-content:space-between; margin-bottom:25px; background:#f8f9fa; padding:15px; border-radius:8px; border: 1px solid #ddd;"> <div style="font-size:14px; line-height:1.6;"> <span style="color:#555">Pedidos Gerados neste período (Bruto):</span> <strong>R$ ${formatMoeda(totalVendidoMes)}</strong><br> <span style="color:#555">Valor Físico que ENTROU na conta:</span> <strong style="color:green">R$ ${formatMoeda(totalRecebidoMes)}</strong> </div> <div style="font-size:14px; line-height:1.6; text-align:right;"> <span style="color:#555">Gastos / Despesas:</span> <strong style="color:red">R$ ${formatMoeda(tG)}</strong><br><br> <span style="font-size:16px; color:#555;">Caixa Líquido do Período:</span> <strong style="font-size:20px; color:${sC < 0 ? 'red' : 'green'};">R$ ${formatMoeda(sC)}</strong> </div> </div> <h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">SERVIÇOS E PARCELAS</h3> <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:30px;"> <thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data Ped.</th><th style="padding:10px; border:1px solid #ccc;">Cliente / Serviço</th><th style="padding:10px; border:1px solid #ccc;">Parcelas e Datas</th><th style="padding:10px; border:1px solid #ccc;">Valores</th></tr></thead> <tbody>${hP}</tbody> </table> <h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">DESPESAS / GASTOS</h3> <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:20px;"> <thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data</th><th style="padding:10px; border:1px solid #ccc;">Descrição</th><th style="padding:10px; border:1px solid #ccc;">Categoria</th><th style="padding:10px; border:1px solid #ccc;">Valor</th></tr></thead> <tbody>${hG}</tbody> </table> </div>`;
-setTimeout(() => window.print(), 400);
+
+document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI', sans-serif; color:#000; padding: 20px;"><h1 style="text-align:center; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;">${esc(eN)}<br><small style="font-size:16px; color:#555;">${tT}</small></h1><div style="display:flex; justify-content:space-between; margin-bottom:25px; background:#f8f9fa; padding:15px; border-radius:8px; border: 1px solid #ddd;"><div style="font-size:14px; line-height:1.6;"><span style="color:#555">Pedidos gerados neste período (Bruto):</span> <strong>R$ ${formatMoeda(totalVendido)}</strong><br><span style="color:#555">Valor que ENTROU no período:</span> <strong style="color:green">R$ ${formatMoeda(totalRecebido)}</strong></div><div style="font-size:14px; line-height:1.6; text-align:right;"><span style="color:#555">Gastos + pagamentos (A Pagar):</span> <strong style="color:red">R$ ${formatMoeda(tG)}</strong><br><br><span style="font-size:16px; color:#555;">Caixa Líquido do Período:</span> <strong style="font-size:20px; color:${sC < 0 ? 'red' : 'green'};">R$ ${formatMoeda(sC)}</strong></div></div><h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">SERVIÇOS E RECEBIMENTOS</h3><table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:30px;"><thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data Ped.</th><th style="padding:10px; border:1px solid #ccc;">Cliente / Serviço</th><th style="padding:10px; border:1px solid #ccc;">Recebimentos do período</th><th style="padding:10px; border:1px solid #ccc;">Valores</th></tr></thead><tbody>${hP}</tbody></table><h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">DESPESAS / GASTOS</h3><table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:20px;"><thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data</th><th style="padding:10px; border:1px solid #ccc;">Descrição</th><th style="padding:10px; border:1px solid #ccc;">Categoria</th><th style="padding:10px; border:1px solid #ccc;">Valor</th></tr></thead><tbody>${hG}</tbody></table></div>`;
+imprimirComNome('Relatorio_' + (mensal ? mA + '-' + yA : yA));
 }
 // ============ PLANO DE CORTE ============
 function normalizarPeca(p) {
@@ -3889,7 +4233,7 @@ let p = gr.pecas_flat[i];
 let fN = (p.w <= gr.chapa_comp && p.h <= gr.chapa_larg);
 let fR = pR && (p.h <= gr.chapa_comp && p.w <= gr.chapa_larg);
 if (!fN && !fR) {
-alert(`ERRO: Peça "${p.desc}" (${p.w}x${p.h}) maior q chapa!`);
+showToast(`Peça "${p.desc}" (${p.w}x${p.h}) é maior que a chapa!`, "error");
 return;
 }
 }
@@ -3974,7 +4318,7 @@ desenharMapasVisuais();
 showToast("Otimização concluída!", "success");
 } catch (e) {
 console.error(e);
-alert("Erro: " + e.message);
+showToast("Erro: " + e.message, "error");
 }
 }
 function htmlTabelaPecasGrupo(iG) {
@@ -4036,7 +4380,6 @@ function toggleCortada(iP, n, iG) {
   }
   atualizarTabelaPecas(iG);
 }  
-let marcasCorte = {};
 
 function salvarMarcasCorte() {
   if (!planoAtualId) return;
@@ -4275,7 +4618,7 @@ if (cnt > 0) pgs += `</div>`;
 document.getElementById('area-impressao').innerHTML = pgs;
 document.getElementById('area-impressao').style.margin = "0";
 document.getElementById('area-impressao').style.padding = "0";
-setTimeout(() => window.print(), 300);
+imprimirComNome('Etiquetas_' + c);
 }
 function gerarListaCompraDoPlano() {
 if (gruposChapasCalculadas.length === 0) return showToast("Calcule o mapa!", "error");
@@ -4334,7 +4677,7 @@ if (cO) hI += `<div style="page-break-before:always;text-align:center;padding-to
 hM += `<div style="page-break-inside:avoid; margin-bottom:20px;"><h3 style="background:#eee;padding:8px;border-radius:4px;border:1px solid #ccc;">${esc(g.titulo)} (${g.sheets.length} Chapas)</h3><table style="width:100%;border-collapse:collapse;text-align:left;font-size:12px;"><thead><tr style="background:#ddd;"><th style="padding:4px;">#</th><th style="padding:4px;">Peça</th><th style="padding:4px;">Q</th><th style="padding:4px;">C</th><th style="padding:4px;">L</th><th style="padding:4px;">Fita</th></tr></thead><tbody>${lT}</tbody></table></div>${hI}`;
 });
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:sans-serif;color:#000;padding:20px;"><h2 style="text-align:center;border-bottom:2px solid #000;padding-bottom:10px;">${esc(nP)}</h2><p style="text-align:center;font-size:14px;color:#333;margin-bottom:30px;">Cliente: <b>${esc(cP)}</b> | Rot: <b>${rC}</b> | Total Fita: <b>${tFM}m</b></p>${hM}</div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome('Plano_Corte_' + nP);
 }
 // ============ VENDA POR M² ============
 function calcularVendaM2() {
@@ -4848,12 +5191,17 @@ lT += `<tr><td style="padding:6px; border-bottom:1px dashed #f9f9f9; padding-lef
 });
 }
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:20px; border:1px solid #000; max-width:800px; margin:0 auto; box-sizing:border-box;"><table style="width:100%; border-bottom:2px solid #000; padding-bottom:15px; margin-bottom:20px;"><tr><td style="width:25%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:50%; text-align:center; vertical-align:middle;"><h2 style="margin:0; font-size:22px;">${esc(eN)}</h2><p style="margin:5px 0 0 0; font-size:13px; color:#444;">Relatório de Lembretes / Tarefas</p></td><td style="width:25%; text-align:right; vertical-align:middle; font-size:13px;"><span style="color:#555;">Gerado em:<br><b>${dHj}</b></span></td></tr></table><div style="background:#f9f9f9; padding:15px; border-left:4px solid #ff9f0a; border-radius:6px; margin-bottom:20px; font-size:16px;"><strong>Grupo de Lembretes:</strong> ${esc(p.titulo)}<br><span style="font-size:11px;color:#666;">Ordenado por urgência: 🔴 Urgente → 🟠 Prioridade → 🔵 Dia a dia → ⚪ Sem pressa</span></div><table style="width:100%; border-collapse:collapse; margin-bottom:25px; font-size:14px;"><thead><tr style="background:#e0e0e0; border-bottom:2px solid #000;"><th style="padding:10px; text-align:left;">Descrição</th><th style="padding:10px; text-align:center; width:16%;">Urgência</th><th style="padding:10px; text-align:center; width:16%;">Data Prevista</th><th style="padding:10px; text-align:center; width:16%;">Status</th></tr></thead><tbody>${lT}</tbody></table></div>`;
-setTimeout(() => window.print(), 300);
+imprimirComNome('Lembretes_' + p.titulo);
 }
 // ============ INICIALIZAÇÃO ============
 window.onload = () => {
 const m = new Date().getMonth() + 1;
 const y = new Date().getFullYear();
+const sa = document.getElementById('filtro_ano');
+for (let a = y - 2; a <= y + 2; a++) {
+  const o = document.createElement('option');
+  o.value = a; o.textContent = a; sa.appendChild(o);
+}  
 document.getElementById('filtro_mes').value = m < 10 ? '0' + m : '' + m;
 document.getElementById('filtro_ano').value = y;
 document.getElementById('ap_mes_ref').value = hojeLocal().slice(0, 7);
