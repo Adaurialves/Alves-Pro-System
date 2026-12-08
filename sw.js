@@ -1,4 +1,4 @@
-const CACHE = 'alves-pro-ocr-v13';
+const CACHE = 'alves-pro-ocr-v14';
 const APP_SHELL = ['./', './index.html', './icone.png', './manifest.json'];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'tessdata.projectnaptha.com', 'cdnjs.cloudflare.com', '[www.gstatic.com](https://www.gstatic.com)';
 
