@@ -2559,7 +2559,7 @@ const h = w.scrollHeight;
 el.style.cssText = o;
 if (h > 1040) w.style.zoom = (1040 / h).toFixed(3);
 }
-function imprimirReciboAPagar() {
+function ajustarUmaPagina(aI);imprimirComNome('Recibo_' + (a.nome || 'conta'));() {
 const idA = document.getElementById('ap_id').value;
 if (!idA) return showToast("Salve o registro antes de imprimir!", "error");
 const a = DB.a_pagar.find(x => x.id == idA);
@@ -3206,7 +3206,7 @@ itensNaAgenda.splice(idx, 1);
 renderizarItensAgenda();
 }
 // ============ IMPRESSÃO PEDIDO ============
-function imprimirPedidoOuOrcamento() {
+function imprimirComNome((p.tipo === 'orcamento' ? 'Orcamento_' : 'Pedido_') + (p.cliente || 'cliente'));() {
 const idA = document.getElementById('f_id').value;
 if (!idA) return showToast("Salve antes de imprimir!", "error");
 const p = DB.servicos.find(x => x.id == idA);
@@ -3426,7 +3426,7 @@ renderizarItensCompra();
 document.getElementById('btn_duplicar_compra').style.display = 'block';
 document.getElementById('modalCompras').style.display = 'flex';
 }
-function imprimirCompra() {
+function imprimirComNome('Lista_Compras_' + cL);() {
 if (itensCompraAtual.length === 0) return showToast("Lista vazia!", "error");
 const cL = document.getElementById('c_cliente').value || '-';
 const dT = formatarDataBR(document.getElementById('c_data').value);
@@ -3905,8 +3905,17 @@ renderizarItensAgenda();
 document.getElementById('modalSeletorServico').style.display = 'none';
 }
 }
+function imprimirComNome(sugestao) {
+const nome = prompt('Nome do arquivo (PDF):', sugestao);
+if (nome === null) return; // cancelou
+const tituloOriginal = document.title;
+document.title = (nome.trim() || sugestao).replace(/[\\/:*?"<>|]/g, '-');
+const restaurar = () => { document.title = tituloOriginal; window.removeEventListener('afterprint', restaurar); };
+window.addEventListener('afterprint', restaurar);
+setTimeout(() => window.print(), 300);
+}  
 // ============ RELATÓRIOS ============
-function gerarRelatorio(tipo) {
+function imprimirComNome('Relatorio_' + (mensal ? mA + '-' + yA : yA));(tipo) {
 const mA = document.getElementById('filtro_mes').value;
 const yA = document.getElementById('filtro_ano').value;
 const eN = DB.config.nome || "Minha Empresa";
@@ -4586,7 +4595,7 @@ function desenharMapasVisuais() {
     });
   });
 }
-function imprimirEtiquetasCorte() {
+function imprimirComNome('Etiquetas_' + c);() {
 if (pecasCorte.length === 0) return showToast("Lista vazia!", "error");
 const c = document.getElementById('corte_cliente_nome').value || "Diversos";
 const l = DB.config.logo || '';
@@ -4640,7 +4649,7 @@ const nP = document.getElementById('corte_cliente_nome').value || planoAtualNome
 DB.compras.push({ id: generateID(), cliente: "Mat: " + nP, itens: iC, total: 0, data: hojeLocal(), status: 'em_compra' });
 saveDB().then(() => showToast("Lista Gerada!", "success"));
 }
-function imprimirPlanoCorte() {
+function imprimirComNome('Plano_Corte_' + nP);() {
 if (pecasCorte.length === 0 || gruposChapasCalculadas.length === 0) return showToast("Calcule o mapa!", "error");
 const rC = document.getElementById('corte_rotacao').checked ? "S" : "N";
 const c = DB.config || {};
@@ -5143,7 +5152,7 @@ let subR_html = subR.map((sr, sridx) => `<div style="display:flex;align-items:ce
 return `<div style="margin-bottom:10px;background:rgba(0,0,0,0.2);padding:12px;border-radius:6px;border:1px solid #333;"><div style="display:flex;align-items:center;margin-bottom:5px;"><div class="todo-circle ${s.concluido ? 'done' : ''}" style="width:22px;height:22px;margin-right:10px;cursor:pointer;" onclick="toggleSubLem(${idx})">${s.concluido ? '<i class="fas fa-check" style="font-size:12px;"></i>' : ''}</div><div style="flex:1;font-size:17px;font-weight:bold;cursor:pointer;${s.concluido ? 'text-decoration:line-through;color:#666;' : 'color:#fff;'}" onclick="toggleSubLem(${idx})">${esc(s.nome)}</div><div style="font-size:12px; color:var(--orange); margin-right:10px;">${formatarDataBR(s.data) || 'Sem data'}</div><i class="fas fa-times" style="color:#666;font-size:16px;cursor:pointer;padding:5px;" onclick="removerSubLem(${idx})"></i></div>${subR_html}<div style="display:flex;align-items:center;padding-left:25px;margin-top:5px;gap:5px;"><i class="fas fa-level-up-alt fa-rotate-90" style="color:#666;font-size:14px;"></i><input type="text" placeholder="Subrotina..." id="n_sr_nome_${idx}" style="background:transparent;border:none;padding:0;margin:0;outline:none;font-size:15px;flex:1;color:#aaa;"><input type="date" id="n_sr_data_${idx}" style="width:110px;margin:0;padding:5px;border-radius:4px;background:rgba(255,255,255,0.05);color:#fff;border:1px solid #444;font-size:12px;"><i class="fas fa-save" style="color:var(--green);cursor:pointer;font-size:18px;padding:3px;" onclick="adicionarSubrotinaLem(${idx})"></i></div></div>`;
 }).join('');
 }
-function imprimirLembrete() {
+function imprimirComNome('Lembretes_' + p.titulo);() {
 if (!idLembreteAberto) return showToast("Abra um grupo primeiro!", "error");
 const p = DB.lembretes.find(x => x.id == idLembreteAberto);
 if (!p) return;
