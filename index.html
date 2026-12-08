@@ -3910,67 +3910,64 @@ function gerarRelatorio(tipo) {
 const mA = document.getElementById('filtro_mes').value;
 const yA = document.getElementById('filtro_ano').value;
 const eN = DB.config.nome || "Minha Empresa";
-let pF = [], gF = [], tT = "";
-let totalVendidoMes = 0;
-let totalRecebidoMes = 0;
-if (tipo === 'mensal') {
-gF = dadosGastos.filter(g => g.data && g.data.split('-')[1] === mA && g.data.split('-')[0] === yA);
-tT = `Relatório Financeiro de Caixa - Mês ${mA}/${yA}`;
+const mensal = tipo === 'mensal';
+const prefixo = mensal ? (yA + '-' + mA) : yA;
+const noPer = d => !!d && String(d).slice(0, prefixo.length) === prefixo;
+const tT = mensal ? `Relatório Financeiro de Caixa - Mês ${mA}/${yA}` : `Relatório Financeiro de Caixa - Ano ${yA}`;
+
+const recebimentosDe = p => {
+const r = [];
+const add = (rot, v, d) => { if (v > 0) r.push({ rot, valor: v, data: d || p.data || '' }); };
+add('Entrada', p.pago_entrada, p.data_entrada);
+add('Parcela 1', p.pago_parcela1, p.data_parcela1);
+add('Parcela 2', p.pago_parcela2, p.data_parcela2);
+add('Parcela 3', p.pago_parcela3, p.data_parcela3);
+(p.parcelas_receber || []).forEach(x => { if (x.recebido) add('Parcela ' + x.num, parseFloat(x.valor) || 0, x.data_receb || x.venc); });
+return r;
+};
+
+let totalVendido = 0, totalRecebido = 0;
+const linhasPed = [];
 dadosPedidos.forEach(p => {
 if (p.tipo !== 'servico') return;
-let teveMovimento = false;
-let d = p.data || '';
-if (d.split('-')[1] === mA && d.split('-')[0] === yA) { totalVendidoMes += (p.total || 0); teveMovimento = true; }
-const ckPg = (v, dt) => {
-let df = dt || d;
-if (v > 0 && df.split('-')[1] === mA && df.split('-')[0] === yA) { totalRecebidoMes += v; teveMovimento = true; }
-};
-listaRecebimentos(p).forEach(r => ckPg(r.valor, r.data));
-if (teveMovimento) pF.push(p);
+const vendeu = noPer(p.data);
+const recs = recebimentosDe(p).filter(r => noPer(r.data));
+if (!vendeu && !recs.length) return;
+const recPer = recs.reduce((a, r) => a + r.valor, 0);
+if (vendeu) totalVendido += (p.total || 0);
+totalRecebido += recPer;
+linhasPed.push({ p, vendeu, recs, recPer });
 });
-} else {
-gF = dadosGastos.filter(g => g.data && g.data.split('-')[0] === yA);
-tT = `Relatório Financeiro de Caixa - Ano ${yA}`;
-dadosPedidos.forEach(p => {
-if (p.tipo !== 'servico') return;
-let teveMovimento = false;
-let d = p.data || '';
-if (d.split('-')[0] === yA) { totalVendidoMes += (p.total || 0); teveMovimento = true; }
-const ckPgA = (v, dt) => {
-let df = dt || d;
-if (v > 0 && df.split('-')[0] === yA) { totalRecebidoMes += v; teveMovimento = true; }
-};
-listaRecebimentos(p).forEach(r => ckPgA(r.valor, r.data));
-if (teveMovimento) pF.push(p);
+linhasPed.sort((a, b) => (a.p.data || '').localeCompare(b.p.data || ''));
+
+const despesas = [];
+dadosGastos.forEach(g => {
+if (noPer(g.data)) despesas.push({ data: g.data, desc: g.descricao, cat: (CAT_GASTOS[g.categoria || 'outros'] || CAT_GASTOS.outros).nome, valor: parseFloat(g.valor) || 0 });
 });
-}
-const tG = gF.reduce((a, b) => a + (b.valor || 0), 0);
-const sC = totalRecebidoMes - tG;
-let hP = pF.map(p => {
-let detPagamentos = '';
-const hl = (v, dt) => {
-if (v > 0) {
-let c = (tipo === 'mensal' && dt && dt.split('-')[1] === mA) ? 'background:#d4edda; font-weight:bold;' : '';
-return `<span style="${c}">R$ ${formatMoeda(v)} <i>(${formatarDataBR(dt)})</i></span><br>`;
-}
-return '';
-};
-if (p.pago_entrada > 0) detPagamentos += `<b>Entrada:</b> ${hl(p.pago_entrada, p.data_entrada)}`;
-if (p.pago_parcela1 > 0) detPagamentos += `<b>Parc 1:</b> ${hl(p.pago_parcela1, p.data_parcela1)}`;
-if (p.pago_parcela2 > 0) detPagamentos += `<b>Parc 2:</b> ${hl(p.pago_parcela2, p.data_parcela2)}`;
-if (p.pago_parcela3 > 0) detPagamentos += `<b>Parc 3:</b> ${hl(p.pago_parcela3, p.data_parcela3)}`;
-if (detPagamentos === '') {
-if (p.pago > 0) detPagamentos = `<i>Pgto Geral: R$ ${formatMoeda(p.pago)}</i>`;
-else detPagamentos = `<i>Sem pagamentos</i>`;
-}
-let infoCliente = `<strong style="font-size:14px;">${esc(p.cliente) || 'Cliente Padrão'}</strong><br>`;
-if (p.servico) infoCliente += `<span style="font-size:11px;color:#444"><b>Serviço:</b> ${esc(p.servico).split(' | ')[0]}</span>`;
-return `<tr> <td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;">${formatarDataBR(p.data)}<br><span style="font-size:9px; background:#ddd; padding:2px 4px; border-radius:4px;">${(p.status || '').toUpperCase()}</span></td> <td style="border:1px solid #ccc;padding:8px;vertical-align:top">${infoCliente}</td> <td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;line-height:1.4;">${detPagamentos}</td> <td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:12px;line-height:1.4;">Bruto: R$ ${formatMoeda(p.total)}<br><span style="color:green">Total Pago: R$ ${formatMoeda(p.pago)}</span></td> </tr>`;
+dadosAPagar.forEach(a => (a.pagamentos || []).forEach(pg => {
+if (pg.valor > 0 && pg.tipo !== 'desconto_falta' && noPer(pg.data)) despesas.push({ data: pg.data, desc: 'Pagamento: ' + (a.nome || '') + (pg.descricao ? ' (' + pg.descricao + ')' : ''), cat: 'A Pagar', valor: pg.valor });
+}));
+despesas.sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+
+const tG = despesas.reduce((a, b) => a + b.valor, 0);
+const sC = totalRecebido - tG;
+
+let hP = linhasPed.map(({ p, vendeu, recs, recPer }) => {
+const det = recs.map(r => `<b>${esc(r.rot)}:</b> R$ ${formatMoeda(r.valor)} <i>(${formatarDataBR(r.data)})</i><br>`).join('') || '<i>Sem recebimentos neste período</i>';
+let info = `<strong style="font-size:14px;">${esc(p.cliente) || 'Cliente Padrão'}</strong><br>`;
+if (p.servico) info += `<span style="font-size:11px;color:#444"><b>Serviço:</b> ${esc(p.servico).split(' | ')[0]}</span>`;
+const bruto = vendeu
+? `Bruto: R$ ${formatMoeda(p.total)}`
+: `<span style="color:#888">Pedido de ${formatarDataBR(p.data)} (R$ ${formatMoeda(p.total)})</span>`;
+return `<tr><td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;">${formatarDataBR(p.data)}<br><span style="font-size:9px;background:#ddd;padding:2px 4px;border-radius:4px;">${(p.status || '').toUpperCase()}</span></td><td style="border:1px solid #ccc;padding:8px;vertical-align:top">${info}</td><td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:11px;line-height:1.4;">${det}</td><td style="border:1px solid #ccc;padding:8px;vertical-align:top;font-size:12px;line-height:1.4;">${bruto}<br><span style="color:green">Recebido no período: R$ ${formatMoeda(recPer)}</span></td></tr>`;
 }).join('');
-let hG = gF.map(g => `<tr> <td style="border:1px solid #ccc;padding:8px">${formatarDataBR(g.data)}</td> <td style="border:1px solid #ccc;padding:8px">${esc(g.descricao)}</td> <td style="border:1px solid #ccc;padding:8px;font-size:11px;">${esc((CAT_GASTOS[g.categoria || 'outros'] || CAT_GASTOS.outros).nome)}</td> <td style="border:1px solid #ccc;padding:8px;font-weight:bold;color:red">R$ ${formatMoeda(g.valor)}</td> </tr>`).join('');
+
+let hG = despesas.map(g => `<tr><td style="border:1px solid #ccc;padding:8px">${formatarDataBR(g.data)}</td><td style="border:1px solid #ccc;padding:8px">${esc(g.desc)}</td><td style="border:1px solid #ccc;padding:8px;font-size:11px;">${esc(g.cat)}</td><td style="border:1px solid #ccc;padding:8px;font-weight:bold;color:red">R$ ${formatMoeda(g.valor)}</td></tr>`).join('');
+
 if (!hP) hP = `<tr><td colspan="4" style="text-align:center;padding:15px;color:#666">Nenhuma movimentação neste período.</td></tr>`;
 if (!hG) hG = `<tr><td colspan="4" style="text-align:center;padding:15px;color:#666">Nenhum gasto neste período.</td></tr>`;
-document.getElementById('area-impressao').innerHTML = ` <div style="font-family:'Segoe UI', sans-serif; color:#000; padding: 20px;"> <h1 style="text-align:center; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;"> ${esc(eN)}<br><small style="font-size:16px; color:#555;">${tT}</small> </h1> <div style="display:flex; justify-content:space-between; margin-bottom:25px; background:#f8f9fa; padding:15px; border-radius:8px; border: 1px solid #ddd;"> <div style="font-size:14px; line-height:1.6;"> <span style="color:#555">Pedidos Gerados neste período (Bruto):</span> <strong>R$ ${formatMoeda(totalVendidoMes)}</strong><br> <span style="color:#555">Valor Físico que ENTROU na conta:</span> <strong style="color:green">R$ ${formatMoeda(totalRecebidoMes)}</strong> </div> <div style="font-size:14px; line-height:1.6; text-align:right;"> <span style="color:#555">Gastos / Despesas:</span> <strong style="color:red">R$ ${formatMoeda(tG)}</strong><br><br> <span style="font-size:16px; color:#555;">Caixa Líquido do Período:</span> <strong style="font-size:20px; color:${sC < 0 ? 'red' : 'green'};">R$ ${formatMoeda(sC)}</strong> </div> </div> <h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">SERVIÇOS E PARCELAS</h3> <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:30px;"> <thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data Ped.</th><th style="padding:10px; border:1px solid #ccc;">Cliente / Serviço</th><th style="padding:10px; border:1px solid #ccc;">Parcelas e Datas</th><th style="padding:10px; border:1px solid #ccc;">Valores</th></tr></thead> <tbody>${hP}</tbody> </table> <h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">DESPESAS / GASTOS</h3> <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:20px;"> <thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data</th><th style="padding:10px; border:1px solid #ccc;">Descrição</th><th style="padding:10px; border:1px solid #ccc;">Categoria</th><th style="padding:10px; border:1px solid #ccc;">Valor</th></tr></thead> <tbody>${hG}</tbody> </table> </div>`;
+
+document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI', sans-serif; color:#000; padding: 20px;"><h1 style="text-align:center; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;">${esc(eN)}<br><small style="font-size:16px; color:#555;">${tT}</small></h1><div style="display:flex; justify-content:space-between; margin-bottom:25px; background:#f8f9fa; padding:15px; border-radius:8px; border: 1px solid #ddd;"><div style="font-size:14px; line-height:1.6;"><span style="color:#555">Pedidos gerados neste período (Bruto):</span> <strong>R$ ${formatMoeda(totalVendido)}</strong><br><span style="color:#555">Valor que ENTROU no período:</span> <strong style="color:green">R$ ${formatMoeda(totalRecebido)}</strong></div><div style="font-size:14px; line-height:1.6; text-align:right;"><span style="color:#555">Gastos + pagamentos (A Pagar):</span> <strong style="color:red">R$ ${formatMoeda(tG)}</strong><br><br><span style="font-size:16px; color:#555;">Caixa Líquido do Período:</span> <strong style="font-size:20px; color:${sC < 0 ? 'red' : 'green'};">R$ ${formatMoeda(sC)}</strong></div></div><h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">SERVIÇOS E RECEBIMENTOS</h3><table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:30px;"><thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data Ped.</th><th style="padding:10px; border:1px solid #ccc;">Cliente / Serviço</th><th style="padding:10px; border:1px solid #ccc;">Recebimentos do período</th><th style="padding:10px; border:1px solid #ccc;">Valores</th></tr></thead><tbody>${hP}</tbody></table><h3 style="margin-bottom:10px; color:#333; border-bottom:1px solid #ccc; padding-bottom:5px;">DESPESAS / GASTOS</h3><table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px; margin-bottom:20px;"><thead><tr style="background:#eee;"><th style="padding:10px; border:1px solid #ccc;">Data</th><th style="padding:10px; border:1px solid #ccc;">Descrição</th><th style="padding:10px; border:1px solid #ccc;">Categoria</th><th style="padding:10px; border:1px solid #ccc;">Valor</th></tr></thead><tbody>${hG}</tbody></table></div>`;
 setTimeout(() => window.print(), 400);
 }
 // ============ PLANO DE CORTE ============
