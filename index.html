@@ -4439,9 +4439,9 @@ function renderListaChapa(iG, iC) {
     }).join('');
     return `<div onclick="toggleProximaPeca(${iG},${iC},'${gr.ks.join(',')}')" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px dashed #333;cursor:pointer;${pronto ? 'opacity:.5;' : ''}">
       <div style="display:flex;flex-wrap:wrap;align-items:center;min-width:34px">${bolas}</div>
-      <b style="color:var(--gold);min-width:30px;font-size:15px">${q}x</b>
-      <span style="flex:1;font-size:13px;color:#ddd;${pronto ? 'text-decoration:line-through;' : ''}">${esc(gr.p.desc)}</span>
-      <span style="font-size:11px;color:#888;white-space:nowrap">${gr.p.origW}x${gr.p.origH}</span>
+      <b style="color:var(--gold);min-width:36px;font-size:17px">${q}x</b>
+      <span style="flex:1;font-size:18px;color:#ddd;${pronto ? 'text-decoration:line-through;' : ''}">${esc(gr.p.desc)}</span>
+      <span style="font-size:15px;color:#888;white-space:nowrap">${gr.p.origW}x${gr.p.origH}</span>
     </div>`;
   }).join('');
 
