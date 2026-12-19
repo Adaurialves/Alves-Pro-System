@@ -7,8 +7,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0f1117">
-<link rel="apple-touch-icon" href="icone.png">
-<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="apple-mobile-web-app-title" content="ALVES Pro">
+<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icone-512.png">
 <link rel="manifest" href="manifest.json">
 <title>ALVES Pro System</title>
 <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
@@ -166,7 +168,7 @@ body{background:#fff !important;margin:0;padding:0}
 </div>
 <div class="empresa-header">
 <div class="empresa-logo-wrapper">
-<img id="logo_display" src="icone.png" alt="Logo" class="empresa-logo" onerror="this.src='icone.png'">
+<img id="logo_display" src="icone-512.png" alt="Logo" class="empresa-logo" onerror="this.src='icone-512.png'">
 </div>
 <div class="empresa-info">
 <h3 id="nome_display">Minha Empresa</h3>
@@ -235,6 +237,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div id="tela_pedidos" class="tela">
 <div class="filtro-chips" id="pedidos_filtros">
 <button class="ativo" style="--fc:var(--gold)" onclick="filtrarPedidos('todos',this)">Todos <b class="chip-count" id="cnt_ped_todos">0</b></button>
+<button data-f="aberto" style="--fc:var(--orange)" onclick="filtrarPedidos('aberto',this)">Em aberto</button>
 <button style="--fc:var(--red)" onclick="filtrarPedidos('pendente',this)">Pendentes <b class="chip-count" id="cnt_ped_pendente">0</b></button>
 <button style="--fc:var(--blue)" onclick="filtrarPedidos('andamento',this)">Em Andamento <b class="chip-count" id="cnt_ped_andamento">0</b></button>
 <button style="--fc:var(--green)" onclick="filtrarPedidos('concluido',this)">Concluídos <b class="chip-count" id="cnt_ped_concluido">0</b></button>
@@ -259,6 +262,15 @@ body{background:#fff !important;margin:0;padding:0}
 <div class="estoque-box" style="border-color:rgba(90,200,250,0.3);"><span><i class="fas fa-boxes"></i> Produtos Diferentes</span><strong id="est_total_produtos" style="color:var(--cyan);">0</strong></div>
 <div class="estoque-box" style="border-color:rgba(255,159,10,0.3);"><span><i class="fas fa-cubes"></i> Total de Unidades</span><strong id="est_total_unidades" style="color:var(--orange);">0</strong></div>
 <div class="estoque-box" style="border-color:rgba(48,209,88,0.3);"><span><i class="fas fa-coins"></i> Valor Total Parado</span><strong id="est_valor_total" style="color:var(--green);">R$ 0,00</strong></div>
+</div>
+<div style="background:var(--card); border:1px solid var(--cyan); border-radius:10px; padding:12px; margin-bottom:15px;">
+<button class="btn-outline" style="color:var(--cyan); border-color:var(--cyan); width:100%; margin:0 0 10px 0;" onclick="imprimirEstoquePDF()"><i class="fas fa-file-pdf"></i> EXPORTAR ESTOQUE EM PDF</button>
+<div style="font-size:11px; color:#888; margin-bottom:6px;">Ocultar no PDF:</div>
+<div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12px;">
+<label class="label-check" style="margin:0;"><input type="checkbox" id="est_oc_valor" class="check-inline"> Valor</label>
+<label class="label-check" style="margin:0;"><input type="checkbox" id="est_oc_subtotal" class="check-inline"> Subtotal</label>
+<label class="label-check" style="margin:0;"><input type="checkbox" id="est_oc_total" class="check-inline"> Total geral</label>
+</div>
 </div>
 <div id="listaEstoque"></div>
 </div>
@@ -491,7 +503,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div style="text-align:center; margin-bottom:15px;">
 <label style="text-align:center;">Logo</label>
 <div class="empresa-logo-wrapper" style="margin:10px auto;">
-<img id="img_preview" src="icone.png" style="width:100%;height:100%;object-fit:contain;display:none;">
+<img id="img_preview" src="icone-512.png" style="width:100%;height:100%;object-fit:contain;display:none;">
 <span id="img_placeholder" style="color:#666; font-size:10px;">Sem Logo</span>
 </div>
 <input type="file" id="cfg_logo_file" accept="image/*" style="background:none; border:none; padding:0; text-align:center; display:block; width:100%;">
@@ -1722,7 +1734,7 @@ ip.src = c.logo;
 ip.style.display = 'block';
 document.getElementById('img_placeholder').style.display = 'none';
 } else {
-ld.src = 'icone.png';
+ld.src = 'icone-512.png';
 ip.style.display = 'none';
 document.getElementById('img_placeholder').style.display = 'block';
 }
@@ -1945,7 +1957,8 @@ if (ehPedido && buscaOk) {
 cntPed.todos++;
 if (cntPed[st] !== undefined) cntPed[st]++;
 }
-if (ehPedido && filtroPedidoAtual !== 'todos' && st !== filtroPedidoAtual) return;
+if (ehPedido && filtroPedidoAtual === 'aberto' && st === 'concluido') return;
+if (ehPedido && filtroPedidoAtual !== 'todos' && filtroPedidoAtual !== 'aberto' && st !== filtroPedidoAtual) return;
 let vD = Math.max(0, (p.total||0) - (p.pago||0));
 let iS = '';
 let eF = [p.endereco, p.numero, p.complemento, p.cidade].filter(Boolean).join(', ');
@@ -2055,25 +2068,34 @@ function atualizarAlertasHome() {
     else if (p.venc <= l7) { prox++; vP += v; }
   }));
   const atras = (dadosPedidos || []).filter(p => p.tipo === 'compromisso' && p.status !== 'concluido' && p.data && p.data < hj).length;
-  const caixa = (cor, txt) => `<div style="background:${cor}15;border:1px solid ${cor};border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;font-weight:bold;color:${cor}">${txt}</div>`;
+  const caixa = (cor, txt, dest) => `<div onclick="irAlerta('${dest}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;background:${cor}15;border:1px solid ${cor};border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;font-weight:bold;color:${cor}"><span>${txt}</span><i class="fas fa-chevron-right" style="font-size:11px;opacity:.7"></i></div>`;
   let rv = 0, rvV = 0, rp = 0, rpV = 0, rmV = 0;
   (dadosPedidos || []).forEach(p => { if (p.tipo !== 'servico') return; (p.parcelas_receber || []).forEach(x => { if (x.recebido || !x.venc) return; const v = parseFloat(x.valor) || 0; if (x.venc < hj) { rv++; rvV += v; } else if (x.venc <= l7) { rp++; rpV += v; } if (x.venc.slice(0, 7) === hj.slice(0, 7)) rmV += v; }); });
   const baixo = (dadosEstoque || []).filter(e => (e.minimo || 0) > 0 && (parseInt(e.quantidade) || 0) <= e.minimo).length;
   const abertos = (dadosPedidos || []).filter(p => p.tipo === 'servico' && p.status !== 'concluido').length;
   let h = '';
-  if (baixo) h += caixa('#ff9f0a', `📦 ${baixo} item(ns) com estoque baixo`);
-  if (rv) h += caixa('#ff453a', `💸 ${rv} parcela(s) a receber ATRASADA(S): R$ ${formatMoeda(rvV)}`);
-  if (rp) h += caixa('#30d158', `💰 ${rp} parcela(s) a receber nos próximos 7 dias: R$ ${formatMoeda(rpV)}`);
-  if (rmV > 0) h += caixa('#5ac8fa', `📆 Ainda a receber neste mês: R$ ${formatMoeda(rmV)}`);
-  if (abertos) h += caixa('#0a84ff', `🛠️ ${abertos} pedido(s) em aberto`);
-  if (venc) h += caixa('#ff453a', `⚠️ ${venc} parcela(s) vencida(s): R$ ${formatMoeda(vV)}`);
-  if (prox) h += caixa('#ff9f0a', `⏰ ${prox} parcela(s) vencem em 7 dias: R$ ${formatMoeda(vP)}`);
-  if (atras) h += caixa('#af52de', `📅 ${atras} compromisso(s) atrasado(s) na Agenda`);
+  if (baixo) h += caixa('#ff9f0a', `📦 ${baixo} item(ns) com estoque baixo`, 'estoque');
+  if (rv) h += caixa('#ff453a', `💸 ${rv} parcela(s) a receber ATRASADA(S): R$ ${formatMoeda(rvV)}`, 'receber');
+  if (rp) h += caixa('#30d158', `💰 ${rp} parcela(s) a receber nos próximos 7 dias: R$ ${formatMoeda(rpV)}`, 'receber');
+  if (rmV > 0) h += caixa('#5ac8fa', `📆 Ainda a receber neste mês: R$ ${formatMoeda(rmV)}`, 'receber');
+  if (abertos) h += caixa('#0a84ff', `🛠️ ${abertos} pedido(s) em aberto`, 'pedidos_abertos');
+  if (venc) h += caixa('#ff453a', `⚠️ ${venc} parcela(s) vencida(s): R$ ${formatMoeda(vV)}`, 'apagar');
+  if (prox) h += caixa('#ff9f0a', `⏰ ${prox} parcela(s) vencem em 7 dias: R$ ${formatMoeda(vP)}`, 'apagar');
+  if (atras) h += caixa('#af52de', `📅 ${atras} compromisso(s) atrasado(s) na Agenda`, 'agenda');
   el.innerHTML = h;
   atualizarListaClientes();
 }
 atualizarAlertasHome();
 renderizarGrafico();
+}
+// ============ ATALHOS DOS AVISOS DO PAINEL ============
+function irAlerta(destino) {
+  if (destino === 'pedidos_abertos') { mudarTela('tela_pedidos'); filtrarPedidos('aberto', document.querySelector('#pedidos_filtros [data-f="aberto"]')); }
+  else if (destino === 'receber') { mudarTela('tela_pedidos'); filtrarPedidos('todos', document.querySelector('#pedidos_filtros button')); }
+  else if (destino === 'apagar') { mudarTela('tela_a_pagar'); }
+  else if (destino === 'agenda') { mudarTela('tela_agenda'); filtrarAgenda('todos', document.querySelector('#agenda_filtros button')); }
+  else if (destino === 'estoque') { mudarTela('tela_estoque'); renderizarTudo(); }
+  window.scrollTo(0, 0);
 }
 // ============ AGENDA (URGÊNCIA + FILTROS + ORDENAÇÃO) ============
 function renderizarListaAgenda(t) {
@@ -3436,6 +3458,61 @@ const logoH = DB.config.logo ? `<img src="${esc(DB.config.logo)}" style="max-hei
 let lH = itensCompraAtual.map((i, idx) => `<tr><td style="padding:10px; border-bottom:1px solid #ddd; text-align:center; width:5%;">${idx + 1}</td><td style="padding:10px; border-bottom:1px solid #ddd;">${esc(i.item)}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:center; width:10%; font-weight:bold;">${i.qtd}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:right; width:15%;">R$ ${formatMoeda(i.valor)}</td><td style="padding:10px; border-bottom:1px solid #ddd; text-align:right; width:15%; font-weight:bold;">R$ ${formatMoeda(i.qtd * i.valor)}</td></tr>`).join('');
 document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:20px; max-width:800px; margin:0 auto;"><table style="width:100%; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;"><tr><td style="width:20%; text-align:left; vertical-align:middle;">${logoH}</td><td style="width:60%; text-align:center; vertical-align:middle;"><h2 style="margin:0; font-size:22px; text-transform:uppercase;">Lista de Compras</h2><p style="margin:5px 0 0 0; font-size:14px; color:#555;">${esc(eM)}</p></td><td style="width:20%; text-align:right; vertical-align:middle;"><span style="font-size:13px; color:#555;">Data: <strong>${dT}</strong></span></td></tr></table><div style="background:#f1f3f5; padding:15px; border-left:4px solid #ff2d55; border-radius:4px; margin-bottom:25px; font-size:15px;"><strong>Referência / Cliente / Projeto:</strong> ${esc(cL)}</div><table style="width:100%; border-collapse:collapse; margin-bottom:30px; font-size:14px;"><thead><tr style="background:#e9ecef; border-bottom:2px solid #333;"><th style="padding:12px 10px; text-align:center;">#</th><th style="padding:12px 10px; text-align:left;">Descrição do Item</th><th style="padding:12px 10px; text-align:center;">Qtd</th><th style="padding:12px 10px; text-align:right;">V. Unit.</th><th style="padding:12px 10px; text-align:right;">Subtotal</th></tr></thead><tbody>${lH}</tbody></table><div style="display:flex; justify-content:flex-end;"><div style="background:#f8f9fa; border:1px solid #ccc; border-radius:8px; padding:15px 30px; text-align:right; min-width:250px;"><span style="font-size:14px; color:#555; text-transform:uppercase;">Total Previsto</span><br><strong style="font-size:24px; color:#ff2d55;">R$ ${tL}</strong></div></div><div style="margin-top:50px; text-align:center; font-size:12px; color:#888; border-top:1px dashed #ccc; padding-top:15px;">Documento auxiliar interno para conferência e compra de materiais.</div></div>`;
 imprimirComNome('Lista_Compras_' + cL);
+}
+// ============ ESTOQUE PDF ============
+function imprimirEstoquePDF() {
+  if (!dadosEstoque || dadosEstoque.length === 0) return showToast("Estoque vazio!", "error");
+  const ocValor = document.getElementById('est_oc_valor').checked;
+  const ocSub = document.getElementById('est_oc_subtotal').checked;
+  const ocTotal = document.getElementById('est_oc_total').checked;
+  const eM = DB.config.nome || "Minha Empresa";
+  const logoH = DB.config.logo ? `<img src="${esc(DB.config.logo)}" style="max-height:60px; max-width:120px; object-fit:contain;">` : '';
+  const dataHoje = formatarDataBR(hojeLocal());
+  const tdBase = 'padding:7px 6px; border-bottom:1px solid #ccc; font-size:12px; vertical-align:top;';
+  const tdR = tdBase + 'text-align:right; white-space:nowrap;';
+  const thBase = 'padding:8px 6px; border-bottom:2px solid #000; font-size:11px; text-align:left; background:#eee;';
+  const thR = thBase + 'text-align:right; white-space:nowrap;';
+  let totalGeral = 0, totalUnid = 0;
+  const linhas = dadosEstoque.map((e, idx) => {
+    const qtd = parseInt(e.quantidade) || 0;
+    const val = parseFloat(e.valor_venda) || 0;
+    const sub = qtd * val;
+    const baixo = (e.minimo > 0 && qtd <= e.minimo);
+    totalGeral += sub;
+    totalUnid += qtd;
+    let detalhes = esc(e.item);
+    if (e.localizacao) detalhes += `<div style="color:#555; font-size:10px;">Loc: ${esc(e.localizacao)}</div>`;
+    if (e.link) detalhes += `<div style="color:#555; font-size:10px; word-break:break-all;">Link: ${esc(e.link)}</div>`;
+    return `<tr>
+      <td style="${tdBase} text-align:center;">${idx + 1}</td>
+      <td style="${tdBase}">${detalhes}</td>
+      <td style="${tdR}${baixo ? ' color:#c00; font-weight:bold;' : ''}">${qtd} UN${baixo ? ' (baixo)' : ''}</td>
+      <td style="${tdR}">${e.minimo || 0}</td>
+      ${ocValor ? '' : `<td style="${tdR}">R$ ${formatMoeda(val)}</td>`}
+      ${ocSub ? '' : `<td style="${tdR}">R$ ${formatMoeda(sub)}</td>`}
+    </tr>`;
+  }).join('');
+  const colValor = ocValor ? '' : `<th style="${thR}">Valor</th>`;
+  const colSub = ocSub ? '' : `<th style="${thR}">Subtotal</th>`;
+  const rodape = `<div style="margin-top:14px; text-align:right; font-size:13px;">
+      <div>Total de unidades: <b>${totalUnid} UN</b></div>
+      ${ocTotal ? '' : `<div style="font-size:16px; margin-top:6px;">Total geral: <b>R$ ${formatMoeda(totalGeral)}</b></div>`}
+    </div>`;
+  document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:20px; max-width:800px; margin:0 auto;">
+    <table style="width:100%; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;"><tr>
+      <td style="width:30%; text-align:left;">${logoH}</td>
+      <td style="text-align:right;"><b style="font-size:18px;">${esc(eM)}</b><br><span style="font-size:14px;">Lista de Estoque</span><br><span style="font-size:11px;">Emitido em ${dataHoje}</span></td>
+    </tr></table>
+    <table style="width:100%; border-collapse:collapse;"><thead><tr>
+      <th style="${thBase} width:5%; text-align:center;">#</th>
+      <th style="${thBase}">Item</th>
+      <th style="${thR}">Qtd</th>
+      <th style="${thR}">Mín.</th>
+      ${colValor}${colSub}
+    </tr></thead><tbody>${linhas}</tbody></table>
+    ${rodape}
+  </div>`;
+  imprimirComNome('Estoque_' + dataHoje);
 }
 // ============ ESTOQUE ============
 function salvarEstoque() {
