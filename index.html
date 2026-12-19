@@ -269,7 +269,7 @@ body{background:#fff !important;margin:0;padding:0}
 <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12px;">
 <label class="label-check" style="margin:0;"><input type="checkbox" id="est_oc_valor" class="check-inline"> Valor</label>
 <label class="label-check" style="margin:0;"><input type="checkbox" id="est_oc_subtotal" class="check-inline"> Subtotal</label>
-<label class="label-check" style="margin:0;"><input type="checkbox" id="est_oc_total" class="check-inline"> Total geral</label>
+<label class="label-check" style="margin:0;"><input type="checkbox" id="est_oc_link" class="check-inline"> Link</label>
 </div>
 </div>
 <div id="listaEstoque"></div>
@@ -3464,7 +3464,7 @@ function imprimirEstoquePDF() {
   if (!dadosEstoque || dadosEstoque.length === 0) return showToast("Estoque vazio!", "error");
   const ocValor = document.getElementById('est_oc_valor').checked;
   const ocSub = document.getElementById('est_oc_subtotal').checked;
-  const ocTotal = document.getElementById('est_oc_total').checked;
+  const ocLink = document.getElementById('est_oc_link').checked;
   const eM = DB.config.nome || "Minha Empresa";
   const logoH = DB.config.logo ? `<img src="${esc(DB.config.logo)}" style="max-height:60px; max-width:120px; object-fit:contain;">` : '';
   const dataHoje = formatarDataBR(hojeLocal());
@@ -3482,7 +3482,7 @@ function imprimirEstoquePDF() {
     totalUnid += qtd;
     let detalhes = esc(e.item);
     if (e.localizacao) detalhes += `<div style="color:#555; font-size:10px;">Loc: ${esc(e.localizacao)}</div>`;
-    if (e.link) detalhes += `<div style="color:#555; font-size:10px; word-break:break-all;">Link: ${esc(e.link)}</div>`;
+    if (e.link && !ocLink) detalhes += `<div style="color:#555; font-size:10px; word-break:break-all;">Link: ${esc(e.link)}</div>`;
     return `<tr>
       <td style="${tdBase} text-align:center;">${idx + 1}</td>
       <td style="${tdBase}">${detalhes}</td>
@@ -3496,7 +3496,7 @@ function imprimirEstoquePDF() {
   const colSub = ocSub ? '' : `<th style="${thR}">Subtotal</th>`;
   const rodape = `<div style="margin-top:14px; text-align:right; font-size:13px;">
       <div>Total de unidades: <b>${totalUnid} UN</b></div>
-      ${ocTotal ? '' : `<div style="font-size:16px; margin-top:6px;">Total geral: <b>R$ ${formatMoeda(totalGeral)}</b></div>`}
+      <div style="font-size:16px; margin-top:6px;">Total geral: <b>R$ ${formatMoeda(totalGeral)}</b></div>
     </div>`;
   document.getElementById('area-impressao').innerHTML = `<div style="font-family:'Segoe UI',Arial,sans-serif; color:#000; padding:20px; max-width:800px; margin:0 auto;">
     <table style="width:100%; border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px;"><tr>
